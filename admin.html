@@ -20,6 +20,13 @@
     .admin-table th,.admin-table td{text-align:left;padding:10px;border-bottom:1px solid #c8a36a33;vertical-align:top}
     .admin-table th{color:#e8d3a9}
     .admin-error{color:#ffb6a8}
+    .guest-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+    .guest-form-grid label{display:block;color:#e8d3a9;font-size:12px;letter-spacing:.5px}
+    .guest-form-grid input,.guest-form-grid textarea{display:block;width:100%;box-sizing:border-box;margin-top:7px;padding:12px;background:#f5ead8;color:#21110f;border:0}
+    .event-checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:18px 0}
+    .event-checks label{display:flex;gap:8px;align-items:center;color:#f5ead8;font-size:13px}
+    .event-checks input{accent-color:#c8a36a}
+    #newGuestResult{overflow-wrap:anywhere;margin-top:14px;color:#e8d3a9}
     #dashboard{display:none}
     @media(max-width:600px){.admin-panel{padding:20px}.admin-section{padding:14px}}
   </style>
@@ -51,6 +58,23 @@
           <div class="admin-stat"><strong id="rsvpCount">—</strong><span>RSVP ENTRIES</span></div>
           <div class="admin-stat"><strong id="photoCount">—</strong><span>PHOTOS UPLOADED</span></div>
         </div>
+        <section class="admin-section" id="guestManager">
+          <h3>Add a Family Invitation</h3>
+          <p class="admin-muted">Create a family record, choose the celebrations they are invited to, and generate their personal invitation link.</p>
+          <div class="guest-form-grid">
+            <label>Family name<input id="newFamily" type="text" placeholder="e.g. Patel Family" required></label>
+            <label>Contact person<input id="newContact" type="text" placeholder="e.g. Ramesh Patel" required></label>
+            <label>Mobile number<input id="newPhone" type="tel" placeholder="Optional"></label>
+            <label>Notes<input id="newNotes" type="text" placeholder="Optional notes"></label>
+          </div>
+          <p class="admin-muted" style="margin-top:18px">SELECT INVITED FUNCTIONS</p>
+          <div id="guestEventOptions" class="event-checks">Loading functions…</div>
+          <div class="admin-actions">
+            <button class="gold-button" id="createGuest" type="button">CREATE INVITATION</button>
+            <span id="guestCreateStatus" class="status" role="status"></span>
+          </div>
+          <div id="newGuestResult" aria-live="polite"></div>
+        </section>
         <section class="admin-section">
           <h3>Guest List</h3>
           <div id="guestTable" class="admin-muted">No data loaded.</div>
@@ -154,6 +178,7 @@
           return;
         }
         $('guestCount').textContent=data.guests.length;
+        renderGuestEventOptions(data.events);
         $('eventCount').textContent=data.events.length;
         $('rsvpCount').textContent=data.rsvps.length;
         $('photoCount').textContent=data.uploads.length;
@@ -179,6 +204,49 @@
       });
     });
     $('password').addEventListener('keydown',event=>{if(event.key==='Enter')$('login').click();});
+    function renderGuestEventOptions(events) {
+      const wrap=$('guestEventOptions');
+      wrap.replaceChildren();
+      const active=(events||[]).filter(e=>String(e.active).toLowerCase()!=='false');
+      if(!active.length){wrap.textContent='No active functions found.';return;}
+      active.forEach(e=>{
+        const label=document.createElement('label');
+        const input=document.createElement('input');
+        input.type='checkbox'; input.value=e.event_id; input.name='guestEvent';
+        const span=document.createElement('span'); span.textContent=e.event_name;
+        label.append(input,span); wrap.appendChild(label);
+      });
+    }
+
+    $('createGuest').addEventListener('click',()=>{
+      const familyName=$('newFamily').value.trim();
+      const contactName=$('newContact').value.trim();
+      const eventIds=[...document.querySelectorAll('input[name="guestEvent"]:checked')].map(x=>x.value);
+      if(!familyName||!contactName){$('guestCreateStatus').textContent='Enter the family name and contact person.';return;}
+      if(!eventIds.length){$('guestCreateStatus').textContent='Select at least one function.';return;}
+      const button=$('createGuest'); button.disabled=true;
+      $('guestCreateStatus').textContent='Creating invitation…';
+      $('newGuestResult').replaceChildren();
+      const token=sessionStorage.getItem('manthanIshaAdminToken');
+      postPayload({action:'adminAddGuest',token,familyName,contactName,phone:$('newPhone').value.trim(),notes:$('newNotes').value.trim(),eventIds},data=>{
+        button.disabled=false;
+        if(!data||!data.ok){$('guestCreateStatus').textContent=(data&&data.error)||'Could not create invitation.';return;}
+        $('guestCreateStatus').textContent='Invitation created successfully.';
+        $('newFamily').value='';$('newContact').value='';$('newPhone').value='';$('newNotes').value='';
+        document.querySelectorAll('input[name="guestEvent"]').forEach(x=>x.checked=false);
+        const heading=document.createElement('strong');heading.textContent=data.familyName+' — Invitation link';
+        const link=document.createElement('a');link.href=data.invitationUrl;link.textContent=data.invitationUrl;link.target='_blank';link.rel='noopener';
+        const code=document.createElement('p');code.textContent='Invitation code: '+data.guestCode;
+        const copy=document.createElement('button');copy.type='button';copy.className='outline-button';copy.textContent='COPY INVITATION LINK';
+        copy.addEventListener('click',async()=>{
+          try{await navigator.clipboard.writeText(data.invitationUrl);copy.textContent='COPIED';}
+          catch(e){$('guestCreateStatus').textContent='Copy was blocked by the browser. Select and copy the link above.';}
+        });
+        $('newGuestResult').append(heading,document.createElement('br'),link,code,copy);
+        loadDashboard();
+      });
+    });
+
     $('refresh').addEventListener('click',loadDashboard);
     $('logout').addEventListener('click',()=>{
       sessionStorage.removeItem('manthanIshaAdminToken');
