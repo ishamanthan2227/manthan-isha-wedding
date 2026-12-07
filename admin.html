@@ -76,7 +76,7 @@
         }
       };
       const onMessage = (event) => {
-        if (event.source !== frame.contentWindow) return;
+        if (event.source !== frame.contentWindow && event.source !== window) return;
         if (event.data && event.data.ok) {
           finish('Password verified. Your secure login is active. The admin management tools are the next build step.', true, event.data.token);
         } else {
