@@ -5,51 +5,89 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Host Dashboard — Manthan & Isha</title>
   <link rel="stylesheet" href="assets/styles.css">
+  <style>
+    .admin-wrap{max-width:1100px;margin:auto;text-align:left}
+    .admin-panel{max-width:520px;margin:30px auto;padding:28px;border:1px solid #c8a36a77;background:#ffffff08}
+    .admin-panel input{display:block;width:100%;margin-top:8px;padding:13px;background:#f5ead8;color:#21110f;border:0}
+    .admin-actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+    .admin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:28px 0}
+    .admin-stat,.admin-section{border:1px solid #c8a36a66;background:#ffffff08;padding:20px}
+    .admin-stat strong{display:block;font:42px Georgia,serif;color:#e8d3a9}
+    .admin-stat span,.admin-muted{font-size:11px;color:#c4b29a;letter-spacing:1px}
+    .admin-section{margin:18px 0;overflow:auto}
+    .admin-section h3{font:30px Georgia,serif;color:#e8d3a9;margin:0 0 12px}
+    .admin-table{width:100%;border-collapse:collapse;font-size:12px;min-width:520px}
+    .admin-table th,.admin-table td{text-align:left;padding:10px;border-bottom:1px solid #c8a36a33;vertical-align:top}
+    .admin-table th{color:#e8d3a9}
+    .admin-error{color:#ffb6a8}
+    #dashboard{display:none}
+    @media(max-width:600px){.admin-panel{padding:20px}.admin-section{padding:14px}}
+  </style>
 </head>
 <body>
-  <main class="rsvp section-pad" style="min-height:100vh;padding-top:12vh">
-    <p class="eyebrow">PRIVATE HOST AREA</p>
-    <h2>Wedding<br><em>Dashboard</em></h2>
-    <div class="rsvp-panel">
-      <p>Sign in with your private host password.</p>
-      <label class="field">Admin password
-        <input id="password" type="password" autocomplete="current-password">
-      </label>
-      <button class="gold-button" id="login" type="button">CONTINUE</button>
-      <p id="status" class="status" role="status"></p>
+  <main class="rsvp section-pad" style="min-height:100vh;padding-top:7vh">
+    <div class="admin-wrap">
+      <p class="eyebrow">PRIVATE HOST AREA</p>
+      <h2>Wedding<br><em>Dashboard</em></h2>
+      <section id="loginPanel" class="admin-panel">
+        <p>Sign in with your private host password.</p>
+        <label class="field">Admin password
+          <input id="password" type="password" autocomplete="current-password">
+        </label>
+        <button class="gold-button" id="login" type="button">CONTINUE</button>
+        <p id="status" class="status" role="status"></p>
+      </section>
+
+      <section id="dashboard">
+        <div class="admin-actions">
+          <p class="admin-muted">MANthan & ISHA · HOST OVERVIEW</p>
+          <button class="outline-button" id="refresh" type="button">REFRESH DATA</button>
+          <button class="outline-button" id="logout" type="button">LOG OUT</button>
+        </div>
+        <p id="dashStatus" class="status" role="status">Loading wedding data…</p>
+        <div class="admin-grid">
+          <div class="admin-stat"><strong id="guestCount">—</strong><span>FAMILIES</span></div>
+          <div class="admin-stat"><strong id="eventCount">—</strong><span>FUNCTIONS</span></div>
+          <div class="admin-stat"><strong id="rsvpCount">—</strong><span>RSVP ENTRIES</span></div>
+          <div class="admin-stat"><strong id="photoCount">—</strong><span>PHOTOS UPLOADED</span></div>
+        </div>
+        <section class="admin-section">
+          <h3>Guest List</h3>
+          <div id="guestTable" class="admin-muted">No data loaded.</div>
+        </section>
+        <section class="admin-section">
+          <h3>Function Schedule</h3>
+          <div id="eventTable" class="admin-muted">No data loaded.</div>
+        </section>
+        <section class="admin-section">
+          <h3>Recent RSVPs</h3>
+          <div id="rsvpTable" class="admin-muted">No data loaded.</div>
+        </section>
+        <section class="admin-section">
+          <h3>Photo Uploads</h3>
+          <div id="uploadTable" class="admin-muted">No data loaded.</div>
+        </section>
+        <section class="admin-section">
+          <h3>Announcements</h3>
+          <div id="announcementTable" class="admin-muted">No data loaded.</div>
+        </section>
+      </section>
+      <p><a href="index.html">← Return to website</a></p>
     </div>
-    <a href="index.html">← Return to website</a>
   </main>
+
+  <iframe id="admin-api-frame" name="admin-api-frame" title="Backend response" hidden></iframe>
   <script src="assets/config.js"></script>
   <script>
-    const loginButton = document.getElementById('login');
-    const passwordInput = document.getElementById('password');
-    const statusLine = document.getElementById('status');
+    const $ = id => document.getElementById(id);
+    const apiUrl = window.WEDDING_CONFIG && window.WEDDING_CONFIG.apiUrl;
+    let pendingAction = null;
+    let requestTimer = null;
 
-    loginButton.addEventListener('click', () => {
-      const password = passwordInput.value;
-      const apiUrl = window.WEDDING_CONFIG && window.WEDDING_CONFIG.apiUrl;
-      if (!apiUrl) {
-        statusLine.textContent = 'The wedding backend is not configured.';
-        return;
-      }
-      if (!password) {
-        statusLine.textContent = 'Please enter your admin password.';
-        return;
-      }
-
-      loginButton.disabled = true;
-      statusLine.textContent = 'Checking password…';
-
-      let frame = document.getElementById('admin-api-frame');
-      if (!frame) {
-        frame = document.createElement('iframe');
-        frame.name = 'admin-api-frame';
-        frame.id = 'admin-api-frame';
-        frame.hidden = true;
-        document.body.appendChild(frame);
-      }
-
+    function postPayload(payload, callback) {
+      if (!apiUrl) { callback({ok:false,error:'Wedding backend is not configured.'}); return; }
+      if (pendingAction) { callback({ok:false,error:'A request is already in progress.'}); return; }
+      pendingAction = callback;
       const form = document.createElement('form');
       form.method = 'POST';
       form.action = apiUrl;
@@ -57,40 +95,97 @@
       form.hidden = true;
       const field = document.createElement('input');
       field.name = 'payload';
-      field.value = JSON.stringify({ action: 'adminLogin', password });
+      field.value = JSON.stringify(payload);
       form.appendChild(field);
       document.body.appendChild(form);
-
-      let finished = false;
-      const finish = (message, success, token) => {
-        if (finished) return;
-        finished = true;
-        clearTimeout(timeout);
-        window.removeEventListener('message', onMessage);
+      requestTimer = setTimeout(() => {
+        const cb = pendingAction;
+        pendingAction = null;
         form.remove();
-        loginButton.disabled = false;
-        statusLine.textContent = message;
-        if (success && token) {
-          sessionStorage.setItem('manthanIshaAdminToken', token);
-          passwordInput.value = '';
-        }
-      };
-      const onMessage = (event) => {
-        if (!event.data || typeof event.data !== 'object') return;
-        if (event.data && event.data.ok) {
-          finish('Password verified. Your secure login is active. The admin management tools are the next build step.', true, event.data.token);
-        } else {
-          finish((event.data && event.data.error) || 'Unable to verify password. Please try again.', false);
-        }
-      };
-      window.addEventListener('message', onMessage);
-      const timeout = setTimeout(() => finish('The server did not respond. Please try again.', false), 20000);
+        if (cb) cb({ok:false,error:'The server did not respond. Please try again.'});
+      }, 25000);
+      window.__adminForm = form;
       form.submit();
+    }
+
+    window.addEventListener('message', event => {
+      if (!event.data || typeof event.data !== 'object' || !pendingAction) return;
+      clearTimeout(requestTimer);
+      const callback = pendingAction;
+      pendingAction = null;
+      if (window.__adminForm) { window.__adminForm.remove(); window.__adminForm = null; }
+      callback(event.data);
     });
 
-    passwordInput.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter') loginButton.click();
+    function renderTable(target, rows, columns) {
+      if (!rows || !rows.length) { $(target).textContent = 'No records yet.'; return; }
+      const table = document.createElement('table');
+      table.className = 'admin-table';
+      const head = document.createElement('thead');
+      const hr = document.createElement('tr');
+      columns.forEach(([label]) => { const th=document.createElement('th'); th.textContent=label; hr.appendChild(th); });
+      head.appendChild(hr); table.appendChild(head);
+      const body = document.createElement('tbody');
+      rows.forEach(row => {
+        const tr=document.createElement('tr');
+        columns.forEach(([,key]) => { const td=document.createElement('td'); td.textContent=row[key] == null ? '' : String(row[key]); tr.appendChild(td); });
+        body.appendChild(tr);
+      });
+      table.appendChild(body); $(target).replaceChildren(table);
+    }
+
+    function loadDashboard() {
+      const token = sessionStorage.getItem('manthanIshaAdminToken');
+      if (!token) {
+        $('dashboard').style.display='none';
+        $('loginPanel').style.display='block';
+        $('status').textContent='Please sign in to continue.';
+        return;
+      }
+      $('loginPanel').style.display='none';
+      $('dashboard').style.display='block';
+      $('dashStatus').textContent='Loading wedding data…';
+      postPayload({action:'adminData',token}, data => {
+        if (!data || !data.ok) {
+          sessionStorage.removeItem('manthanIshaAdminToken');
+          $('dashboard').style.display='none';
+          $('loginPanel').style.display='block';
+          $('status').textContent=(data && data.error) || 'Your session could not be verified. Please sign in again.';
+          return;
+        }
+        $('guestCount').textContent=data.guests.length;
+        $('eventCount').textContent=data.events.length;
+        $('rsvpCount').textContent=data.rsvps.length;
+        $('photoCount').textContent=data.uploads.length;
+        renderTable('guestTable',data.guests,[['Family','family_name'],['Contact','contact_name'],['Phone','phone'],['Invitation code','guest_code']]);
+        renderTable('eventTable',data.events,[['Function','event_name'],['Date','event_date'],['Time','event_time'],['Venue','venue'],['Active','active']]);
+        renderTable('rsvpTable',data.rsvps.slice().reverse().slice(0,30),[['Family','family_name'],['Function','event_name'],['Attending','attending'],['Guests','guest_count'],['Contact','contact_name']]);
+        renderTable('uploadTable',data.uploads.slice().reverse().slice(0,30),[['Function','event_name'],['File','file_name'],['Size (bytes)','file_size'],['Uploaded','timestamp']]);
+        renderTable('announcementTable',data.announcements.slice().reverse().slice(0,30),[['Function','event_name'],['Status','status'],['Message','message'],['Updated','updated_at']]);
+        $('dashStatus').textContent='Dashboard connected. Data loaded from your wedding spreadsheet.';
+      });
+    }
+
+    $('login').addEventListener('click', () => {
+      const password=$('password').value;
+      if (!password) { $('status').textContent='Please enter your admin password.'; return; }
+      $('login').disabled=true; $('status').textContent='Checking password…';
+      postPayload({action:'adminLogin',password}, data => {
+        $('login').disabled=false;
+        if (!data || !data.ok || !data.token) { $('status').textContent=(data && data.error)||'Unable to verify password.'; return; }
+        sessionStorage.setItem('manthanIshaAdminToken',data.token);
+        $('password').value='';
+        loadDashboard();
+      });
     });
+    $('password').addEventListener('keydown',event=>{if(event.key==='Enter')$('login').click();});
+    $('refresh').addEventListener('click',loadDashboard);
+    $('logout').addEventListener('click',()=>{
+      sessionStorage.removeItem('manthanIshaAdminToken');
+      $('dashboard').style.display='none'; $('loginPanel').style.display='block';
+      $('status').textContent='You have been logged out.';
+    });
+    if (sessionStorage.getItem('manthanIshaAdminToken')) loadDashboard();
   </script>
 </body>
 </html>
