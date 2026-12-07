@@ -1,1 +1,96 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Host Dashboard — Manthan & Isha</title><link rel="stylesheet" href="assets/styles.css"></head><body><main class="rsvp section-pad" style="min-height:100vh;padding-top:12vh"><p class="eyebrow">PRIVATE HOST AREA</p><h2>Wedding<br><em>Dashboard</em></h2><div class="rsvp-panel"><p>Admin tools will be enabled after the secure backend is configured.</p><label class="field">Admin password<input id="password" type="password" autocomplete="current-password"></label><button class="gold-button" id="login">CONTINUE</button><p id="status" class="status"></p></div><a href="index.html">← Return to website</a></main><script src="assets/config.js"></script><script>document.getElementById('login').onclick=()=>{document.getElementById('status').textContent=window.WEDDING_CONFIG.apiUrl?'Admin dashboard setup is the next backend configuration step.':'Backend not configured yet.';};</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Host Dashboard — Manthan & Isha</title>
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <main class="rsvp section-pad" style="min-height:100vh;padding-top:12vh">
+    <p class="eyebrow">PRIVATE HOST AREA</p>
+    <h2>Wedding<br><em>Dashboard</em></h2>
+    <div class="rsvp-panel">
+      <p>Sign in with your private host password.</p>
+      <label class="field">Admin password
+        <input id="password" type="password" autocomplete="current-password">
+      </label>
+      <button class="gold-button" id="login" type="button">CONTINUE</button>
+      <p id="status" class="status" role="status"></p>
+    </div>
+    <a href="index.html">← Return to website</a>
+  </main>
+  <script src="assets/config.js"></script>
+  <script>
+    const loginButton = document.getElementById('login');
+    const passwordInput = document.getElementById('password');
+    const statusLine = document.getElementById('status');
+
+    loginButton.addEventListener('click', () => {
+      const password = passwordInput.value;
+      const apiUrl = window.WEDDING_CONFIG && window.WEDDING_CONFIG.apiUrl;
+      if (!apiUrl) {
+        statusLine.textContent = 'The wedding backend is not configured.';
+        return;
+      }
+      if (!password) {
+        statusLine.textContent = 'Please enter your admin password.';
+        return;
+      }
+
+      loginButton.disabled = true;
+      statusLine.textContent = 'Checking password…';
+
+      let frame = document.getElementById('admin-api-frame');
+      if (!frame) {
+        frame = document.createElement('iframe');
+        frame.name = 'admin-api-frame';
+        frame.id = 'admin-api-frame';
+        frame.hidden = true;
+        document.body.appendChild(frame);
+      }
+
+      const form = document.createElement('form');
+      form.method = 'POST';
+      form.action = apiUrl;
+      form.target = 'admin-api-frame';
+      form.hidden = true;
+      const field = document.createElement('input');
+      field.name = 'payload';
+      field.value = JSON.stringify({ action: 'adminLogin', password });
+      form.appendChild(field);
+      document.body.appendChild(form);
+
+      let finished = false;
+      const finish = (message, success, token) => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timeout);
+        window.removeEventListener('message', onMessage);
+        form.remove();
+        loginButton.disabled = false;
+        statusLine.textContent = message;
+        if (success && token) {
+          sessionStorage.setItem('manthanIshaAdminToken', token);
+          passwordInput.value = '';
+        }
+      };
+      const onMessage = (event) => {
+        if (event.source !== frame.contentWindow) return;
+        if (event.data && event.data.ok) {
+          finish('Password verified. Your secure login is active. The admin management tools are the next build step.', true, event.data.token);
+        } else {
+          finish((event.data && event.data.error) || 'Unable to verify password. Please try again.', false);
+        }
+      };
+      window.addEventListener('message', onMessage);
+      const timeout = setTimeout(() => finish('The server did not respond. Please try again.', false), 20000);
+      form.submit();
+    });
+
+    passwordInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') loginButton.click();
+    });
+  </script>
+</body>
+</html>
