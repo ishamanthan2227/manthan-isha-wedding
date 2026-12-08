@@ -16,98 +16,39 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:18px;pa
 
 
 
-/* Cinematic wedding experience */
-.hero{
- background-image:linear-gradient(90deg,rgba(31,10,13,.48),rgba(31,10,13,.08) 48%,rgba(31,10,13,.58)),linear-gradient(0deg,rgba(24,8,10,.66),transparent 42%),url("wedding-hero.webp");
- background-size:cover;background-position:34% center;
-}
-.hero:before{background:linear-gradient(90deg,#16090b99 0%,#16090b22 48%,#16090b88 100%),linear-gradient(0deg,#16090b99 0%,transparent 42%,#16090b33 100%)}
-.hero:after{opacity:.12}
-.hero-glow{background:#f4c77a30;filter:blur(85px)}
-.arch{border-color:#e9c98a55;box-shadow:inset 0 0 50px #f5d79a1b,0 0 55px #f5d79a18}
-.hero-content{max-width:950px;padding:30px 20px;text-shadow:0 3px 24px #1a0808a8}
-.hero h1{font-size:clamp(78px,12vw,150px);text-shadow:0 8px 45px #120708aa}
-.hero-greeting{max-width:650px;margin:25px auto 0;padding:13px 20px;border-top:1px solid #e8c98a99;border-bottom:1px solid #e8c98a99;color:#ffe8bd;font:italic 22px var(--serif);background:#250d1055;backdrop-filter:blur(6px)}
-.hero-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:12px}
-.outline-button{margin:0}
-.event-card{position:relative;overflow:hidden;isolation:isolate;min-height:285px}
-.event-card h3{position:relative;z-index:2;margin-top:20px}
-.event-card>span,.event-card>p,.event-venue{position:relative;z-index:2}
-.event-scene{height:118px;margin:-23px -18px 15px;position:relative;overflow:hidden;background:linear-gradient(145deg,#6e3430,#3d1d24);display:grid;place-items:center;color:#f6d99e}
-.event-scene:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 40%,#e8c27a44,transparent 55%)}
-.scene-haldi{background:linear-gradient(135deg,#d89b31,#f1d17b)}
-.scene-haldi i{position:absolute;width:13px;height:13px;border-radius:50%;background:#fff1b9;box-shadow:0 0 22px #fff4bf;animation:petalFloat 3s ease-in-out infinite}
-.scene-haldi i:nth-child(1){left:25%;top:25%}.scene-haldi i:nth-child(2){left:72%;top:48%;animation-delay:.7s}.scene-haldi i:nth-child(3){left:48%;top:70%;animation-delay:1.4s}
-.scene-haldi span{font-size:56px;color:#fff0c6;z-index:1}
-.scene-garba{background:radial-gradient(circle,#b96a3d,#50232b 70%)}
-.scene-garba i{position:absolute;width:76px;height:76px;border:2px solid #f5d58b;border-radius:50%;animation:spin 7s linear infinite}
-.scene-garba i:nth-child(2){width:102px;height:102px;border-style:dashed;animation-direction:reverse}
-.scene-garba i:nth-child(3){width:48px;height:48px;border-color:#fff0c0}
-.scene-garba span{font-size:30px;z-index:1}
-.scene-satak{background:linear-gradient(135deg,#704036,#2d1b27)}
-.scene-satak span{font-size:58px;animation:slowTurn 12s linear infinite}
-.scene-satak i{position:absolute;width:80px;height:80px;border:1px solid #e9c98a;border-radius:50%;box-shadow:0 0 25px #e9c98a55}
-.scene-satak i:last-child{width:110px;height:110px}
-.scene-baraat{background:linear-gradient(90deg,#4a1c25,#a35b34,#4a1c25)}
-.procession{position:relative;z-index:2;font-size:22px;white-space:nowrap;letter-spacing:4px;animation:processionMove 5s linear infinite}
-.scene-baraat i{position:absolute;bottom:20px;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#f4d58e,transparent);box-shadow:0 0 15px #f4d58e}
-.scene-wedding{background:radial-gradient(circle at 50% 55%,#a77b54,#4c222d 75%)}
-.scene-wedding .hand{position:absolute;bottom:22px;width:82px;height:20px;border-radius:30px;background:linear-gradient(#f7dfb0,#c99c69);box-shadow:0 4px 10px #19090b55}
-.hand-left{left:calc(50% - 82px);transform:rotate(-22deg);transform-origin:right center;animation:takeHandLeft 2.8s ease-in-out infinite alternate}
-.hand-right{right:calc(50% - 82px);transform:rotate(22deg);transform-origin:left center;animation:takeHandRight 2.8s ease-in-out infinite alternate}
-.scene-wedding i{position:absolute;top:18px;font-size:28px;color:#ffe5a7;animation:sparkle 2s ease-in-out infinite}
-@keyframes petalFloat{0%,100%{transform:translateY(0) rotate(0);opacity:.6}50%{transform:translateY(-17px) rotate(120deg);opacity:1}}
-@keyframes spin{to{transform:rotate(360deg)}}
-@keyframes slowTurn{to{transform:rotate(360deg)}}
-@keyframes processionMove{from{transform:translateX(35%)}to{transform:translateX(-35%)}}
-@keyframes takeHandLeft{from{transform:translateX(-10px) rotate(-22deg)}to{transform:translateX(7px) rotate(-5deg)}}
-@keyframes takeHandRight{from{transform:translateX(10px) rotate(22deg)}to{transform:translateX(-7px) rotate(5deg)}}
-@keyframes sparkle{0%,100%{opacity:.4;transform:scale(.8)}50%{opacity:1;transform:scale(1.2)}}
-.reveal-on-scroll{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.7,.2,1)}
-.reveal-on-scroll.is-visible{opacity:1;transform:translateY(0)}
-.event-card.reveal-on-scroll:nth-child(2){transition-delay:.08s}.event-card.reveal-on-scroll:nth-child(3){transition-delay:.16s}.event-card.reveal-on-scroll:nth-child(4){transition-delay:.24s}.event-card.reveal-on-scroll:nth-child(5){transition-delay:.32s}
-.guest-view .rsvp-panel{display:none}
-.guest-view #rsvp{padding-top:75px}
-.guest-view #rsvp .invite-area{margin-top:10px}
-.guest-view #celebrations .event-grid{max-width:1100px}
-.invite-event{flex-wrap:wrap}
-.count-label{display:flex;align-items:center;gap:10px;color:#d8c4aa;font-size:11px}
-.count-label input{width:70px;padding:9px;background:#fff;color:#241312;border:0}
-.event-venue{font-size:11px!important;color:#9b7650!important}
-.empty-invitation{grid-column:1/-1;text-align:center;padding:35px;color:#76553d}
-button:disabled{opacity:.6;cursor:wait}
-@media(max-width:700px){.hero{background-position:36% center;min-height:94svh}.hero:before{background:linear-gradient(90deg,#16090b77,#16090b44),linear-gradient(0deg,#16090b99,transparent 55%)}.hero-greeting{font-size:18px}.event-card{min-height:255px}.event-scene{height:105px}}
-@media(prefers-reduced-motion:reduce){.reveal-on-scroll{opacity:1;transform:none}.event-scene *, .event-scene:before{animation:none!important}}
 
-
-/* Reference-led opening: use the supplied complete wedding mockup as the hero artwork. */
-.hero{
-  height:min(133.333vw,100svh);
-  min-height:520px;
-  padding:0;
-  display:block;
-  background-color:#f1dfcf;
-  background-image:url("wedding-hero.webp");
-  background-repeat:no-repeat;
-  background-position:center center;
-  background-size:auto 100%;
-}
-.hero:before,.hero:after,.hero-glow,.hero .arch,.hero-content,.hero-foot{display:none!important}
-.topbar{display:none}
-.hero-image-action{
-  position:absolute;
-  z-index:5;
-  left:29%;
-  top:85.2%;
-  width:42%;
-  height:7.2%;
-  border-radius:999px;
-  cursor:pointer;
-  outline-offset:4px;
-}
-.hero-image-action:focus-visible{outline:2px solid #fff0c6}
-@media(max-width:560px){
-  .hero{height:133.333vw;min-height:0;background-size:100% 100%}
-  .hero-image-action{left:28%;top:85.2%;width:44%;height:7.2%}
-}
-@media(prefers-reduced-motion:reduce){.hero-image-action{transition:none}}
+/* New cinematic hero — original illustration, not the reference screenshot */
+.hero{min-height:100svh;height:auto;position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:flex-start;justify-content:center;text-align:center;padding:126px 20px 55px;background:radial-gradient(ellipse at 50% 32%,#f5d8a9 0%,#c98c68 38%,#6e3a3b 72%,#261316 100%)}
+.hero-backdrop{position:absolute;inset:0;z-index:-3;background:linear-gradient(180deg,#2b1115aa 0%,transparent 25%,#4a222344 55%,#1e1013 100%),radial-gradient(ellipse at 50% 40%,#ffe7bd88,transparent 55%)}
+.hero-arch{position:absolute;z-index:-2;left:50%;top:7%;transform:translateX(-50%);width:min(86vw,1100px);height:105%;border:12px solid #c99b5f;border-bottom:0;border-radius:50% 50% 0 0;box-shadow:inset 0 0 0 3px #f5d9a1,inset 0 0 60px #f9dca444,0 0 0 2px #6e3a2e,0 0 50px #170a0b88}
+.hero-arch:before{content:"";position:absolute;inset:17px;border:1px solid #f6d99d88;border-bottom:0;border-radius:50% 50% 0 0}
+.hero-palace{position:absolute;z-index:-1;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,1150px);height:min(58vh,520px);min-height:330px;overflow:hidden;opacity:.98;mask-image:linear-gradient(0deg,#000 78%,transparent 100%)}
+.hero-palace svg{width:100%;height:100%;object-fit:cover;filter:drop-shadow(0 10px 15px #1c0c0c66)}
+.hero-content{position:relative;z-index:3;width:min(100%,850px);padding:15px 20px 26px;text-shadow:0 3px 18px #35191a88}
+.hero .kicker{color:#fff0cf;letter-spacing:4px}
+.hero .script{font-size:clamp(24px,3vw,36px);margin:18px 0 5px;color:#fff0cf}
+.hero h1{font-size:clamp(64px,10vw,118px);line-height:.88;letter-spacing:-2px;margin:8px 0 18px;color:#4a1720;text-shadow:0 2px 0 #f6d9a0,0 8px 25px #fff0cf66}
+.hero h1 span{color:#9b673e;font-size:.68em}
+.hero .ornament{color:#8d593a}
+.hero .ornament b{background:linear-gradient(90deg,transparent,#9b673e)}
+.hero .ornament b:last-child{background:linear-gradient(90deg,transparent,#9b673e)}
+.hero .date{color:#51252a;font-weight:700;text-shadow:none;margin:14px 0 8px}
+.hero .hero-note{color:#fff1d7;font-size:clamp(17px,2vw,22px);margin:6px 0 20px}
+.countdown{display:flex;align-items:center;justify-content:center;gap:clamp(10px,2.2vw,28px);width:max-content;max-width:100%;margin:0 auto 23px;padding:13px 24px;border:1px solid #f1d49a;background:linear-gradient(110deg,#4a1724ed,#6c2b32ed);box-shadow:0 10px 35px #24101555;border-radius:5px;color:#fff0cf}
+.countdown div{display:flex;flex-direction:column;min-width:48px}
+.countdown strong{font:500 clamp(24px,4vw,36px)/1 var(--serif);font-variant-numeric:tabular-nums}
+.countdown span{font-size:8px;letter-spacing:1.6px;margin-top:6px;color:#e8c995}
+.countdown i{height:38px;width:1px;background:#d8b77766}
+.hero-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+.hero .gold-button{border-radius:3px;box-shadow:0 5px 22px #210c1266}
+.hero .outline-button{border-color:#f1d49a;color:#fff0cf;background:#401821aa;margin:0}
+.hero-greeting{position:relative;z-index:5;margin:12px auto 0;max-width:620px;color:#fff0cf;font:italic 19px var(--serif);background:#401821bb;padding:10px 16px;border:1px solid #d8b777}
+.hero-foot{position:absolute;z-index:3;bottom:17px;left:6%;right:6%;display:flex;justify-content:space-between;color:#f5dcae;font-size:9px;letter-spacing:2px}
+.hero-lantern{position:absolute;z-index:2;top:72px;color:#f9dc9d;font-size:40px;text-shadow:0 0 25px #ffe2a8;animation:lanternGlow 3.2s ease-in-out infinite}
+.lantern-a{left:13%}.lantern-b{right:13%;animation-delay:1.5s}
+.hero-flowers{position:absolute;z-index:2;top:90px;color:#f7d59c;font-size:clamp(28px,4vw,50px);letter-spacing:5px;text-shadow:0 4px 14px #40141c}
+.flowers-a{left:2%;transform:rotate(-22deg)}.flowers-b{right:2%;transform:rotate(22deg)}
+@keyframes lanternGlow{0%,100%{opacity:.75;filter:drop-shadow(0 0 4px #f6d08c)}50%{opacity:1;filter:drop-shadow(0 0 15px #ffe4aa)}}
+@media(max-width:700px){.hero{padding-top:112px;min-height:100svh}.hero-arch{width:96vw;border-width:7px;top:9%}.hero-palace{width:120%;height:48vh;left:50%}.hero-content{padding-left:4px;padding-right:4px}.hero-lantern{top:75px;font-size:29px}.hero-flowers{top:112px;font-size:25px}.countdown{gap:10px;padding:12px 14px}.countdown div{min-width:39px}.countdown span{font-size:7px}.hero-foot{font-size:7px;bottom:12px}}
+@media(max-width:420px){.hero h1{font-size:62px}.hero .script{font-size:23px}.hero .date{letter-spacing:2px}.countdown{gap:7px;padding:10px 9px}.countdown div{min-width:35px}.hero-flowers{opacity:.6}}
+@media(prefers-reduced-motion:reduce){.hero-lantern{animation:none}}
