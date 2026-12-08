@@ -18,7 +18,7 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:18px;pa
 
 /* Cinematic wedding experience */
 .hero{
- background-image:linear-gradient(90deg,rgba(31,10,13,.48),rgba(31,10,13,.08) 48%,rgba(31,10,13,.58)),linear-gradient(0deg,rgba(24,8,10,.66),transparent 42%),url("assets/wedding-hero.jpg");
+ background-image:linear-gradient(90deg,rgba(31,10,13,.48),rgba(31,10,13,.08) 48%,rgba(31,10,13,.58)),linear-gradient(0deg,rgba(24,8,10,.66),transparent 42%),url("assets/wedding-hero.webp");
  background-size:cover;background-position:34% center;
 }
 .hero:before{background:linear-gradient(90deg,#16090b99 0%,#16090b22 48%,#16090b88 100%),linear-gradient(0deg,#16090b99 0%,transparent 42%,#16090b33 100%)}
