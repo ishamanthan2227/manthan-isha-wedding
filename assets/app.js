@@ -175,6 +175,23 @@ async function apiPost(payload) {
     form.submit();
   });
 }
+function updateWeddingCountdown() {
+  const target = new Date(2027, 1, 2, 0, 0, 0).getTime();
+  const remaining = Math.max(0, target - Date.now());
+  const values = {
+    'count-days': Math.floor(remaining / 86400000),
+    'count-hours': Math.floor((remaining % 86400000) / 3600000),
+    'count-minutes': Math.floor((remaining % 3600000) / 60000),
+    'count-seconds': Math.floor((remaining % 60000) / 1000)
+  };
+  Object.entries(values).forEach(([id, value]) => {
+    const node = $(id);
+    if (node) node.textContent = String(value).padStart(2, '0');
+  });
+}
+updateWeddingCountdown();
+setInterval(updateWeddingCountdown, 1000);
+
 function initRevealAnimations() {
   const elements = document.querySelectorAll('.section-pad, .event-card, .rsvp-panel, .memory-links a');
   elements.forEach(element => element.classList.add('reveal-on-scroll'));
