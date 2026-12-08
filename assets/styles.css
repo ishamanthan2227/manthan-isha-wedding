@@ -78,3 +78,36 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:18px;pa
 button:disabled{opacity:.6;cursor:wait}
 @media(max-width:700px){.hero{background-position:36% center;min-height:94svh}.hero:before{background:linear-gradient(90deg,#16090b77,#16090b44),linear-gradient(0deg,#16090b99,transparent 55%)}.hero-greeting{font-size:18px}.event-card{min-height:255px}.event-scene{height:105px}}
 @media(prefers-reduced-motion:reduce){.reveal-on-scroll{opacity:1;transform:none}.event-scene *, .event-scene:before{animation:none!important}}
+
+
+/* Reference-led opening: use the supplied complete wedding mockup as the hero artwork. */
+.hero{
+  height:min(133.333vw,100svh);
+  min-height:520px;
+  padding:0;
+  display:block;
+  background-color:#f1dfcf;
+  background-image:url("wedding-hero.webp");
+  background-repeat:no-repeat;
+  background-position:center center;
+  background-size:auto 100%;
+}
+.hero:before,.hero:after,.hero-glow,.hero .arch,.hero-content,.hero-foot{display:none!important}
+.topbar{display:none}
+.hero-image-action{
+  position:absolute;
+  z-index:5;
+  left:29%;
+  top:85.2%;
+  width:42%;
+  height:7.2%;
+  border-radius:999px;
+  cursor:pointer;
+  outline-offset:4px;
+}
+.hero-image-action:focus-visible{outline:2px solid #fff0c6}
+@media(max-width:560px){
+  .hero{height:133.333vw;min-height:0;background-size:100% 100%}
+  .hero-image-action{left:28%;top:85.2%;width:44%;height:7.2%}
+}
+@media(prefers-reduced-motion:reduce){.hero-image-action{transition:none}}
