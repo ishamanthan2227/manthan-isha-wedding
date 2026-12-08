@@ -13,3 +13,68 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:18px;pa
 @media(max-width:800px){.event-grid{grid-template-columns:repeat(2,1fr)}.event-card:last-child{grid-column:span 2}.section-pad{padding:82px 20px}.hero h1{letter-spacing:-2px}.arch{width:55vw}.topbar nav{gap:14px;font-size:9px}}
 @media(max-width:560px){.topbar{height:65px}.topbar nav{display:none;position:absolute;top:65px;left:0;right:0;padding:20px;background:#241312;flex-direction:column;align-items:flex-start}.topbar nav.open{display:flex}.menu-toggle{display:block}.hero{min-height:92svh}.hero h1{font-size:clamp(68px,18vw,104px)}.script{font-size:24px}.hero-note{font-size:18px}.hero-foot{font-size:7px;letter-spacing:1px}.event-grid{grid-template-columns:1fr}.event-card:last-child{grid-column:auto}.event-card{min-height:150px}.event-card h3{margin:14px 0 4px}footer{flex-wrap:wrap}footer p{order:3;width:100%}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}}
+
+
+
+/* Cinematic wedding experience */
+.hero{
+ background-image:linear-gradient(90deg,rgba(31,10,13,.48),rgba(31,10,13,.08) 48%,rgba(31,10,13,.58)),linear-gradient(0deg,rgba(24,8,10,.66),transparent 42%),url("assets/wedding-hero.jpg");
+ background-size:cover;background-position:34% center;
+}
+.hero:before{background:linear-gradient(90deg,#16090b99 0%,#16090b22 48%,#16090b88 100%),linear-gradient(0deg,#16090b99 0%,transparent 42%,#16090b33 100%)}
+.hero:after{opacity:.12}
+.hero-glow{background:#f4c77a30;filter:blur(85px)}
+.arch{border-color:#e9c98a55;box-shadow:inset 0 0 50px #f5d79a1b,0 0 55px #f5d79a18}
+.hero-content{max-width:950px;padding:30px 20px;text-shadow:0 3px 24px #1a0808a8}
+.hero h1{font-size:clamp(78px,12vw,150px);text-shadow:0 8px 45px #120708aa}
+.hero-greeting{max-width:650px;margin:25px auto 0;padding:13px 20px;border-top:1px solid #e8c98a99;border-bottom:1px solid #e8c98a99;color:#ffe8bd;font:italic 22px var(--serif);background:#250d1055;backdrop-filter:blur(6px)}
+.hero-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:12px}
+.outline-button{margin:0}
+.event-card{position:relative;overflow:hidden;isolation:isolate;min-height:285px}
+.event-card h3{position:relative;z-index:2;margin-top:20px}
+.event-card>span,.event-card>p,.event-venue{position:relative;z-index:2}
+.event-scene{height:118px;margin:-23px -18px 15px;position:relative;overflow:hidden;background:linear-gradient(145deg,#6e3430,#3d1d24);display:grid;place-items:center;color:#f6d99e}
+.event-scene:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 40%,#e8c27a44,transparent 55%)}
+.scene-haldi{background:linear-gradient(135deg,#d89b31,#f1d17b)}
+.scene-haldi i{position:absolute;width:13px;height:13px;border-radius:50%;background:#fff1b9;box-shadow:0 0 22px #fff4bf;animation:petalFloat 3s ease-in-out infinite}
+.scene-haldi i:nth-child(1){left:25%;top:25%}.scene-haldi i:nth-child(2){left:72%;top:48%;animation-delay:.7s}.scene-haldi i:nth-child(3){left:48%;top:70%;animation-delay:1.4s}
+.scene-haldi span{font-size:56px;color:#fff0c6;z-index:1}
+.scene-garba{background:radial-gradient(circle,#b96a3d,#50232b 70%)}
+.scene-garba i{position:absolute;width:76px;height:76px;border:2px solid #f5d58b;border-radius:50%;animation:spin 7s linear infinite}
+.scene-garba i:nth-child(2){width:102px;height:102px;border-style:dashed;animation-direction:reverse}
+.scene-garba i:nth-child(3){width:48px;height:48px;border-color:#fff0c0}
+.scene-garba span{font-size:30px;z-index:1}
+.scene-satak{background:linear-gradient(135deg,#704036,#2d1b27)}
+.scene-satak span{font-size:58px;animation:slowTurn 12s linear infinite}
+.scene-satak i{position:absolute;width:80px;height:80px;border:1px solid #e9c98a;border-radius:50%;box-shadow:0 0 25px #e9c98a55}
+.scene-satak i:last-child{width:110px;height:110px}
+.scene-baraat{background:linear-gradient(90deg,#4a1c25,#a35b34,#4a1c25)}
+.procession{position:relative;z-index:2;font-size:22px;white-space:nowrap;letter-spacing:4px;animation:processionMove 5s linear infinite}
+.scene-baraat i{position:absolute;bottom:20px;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#f4d58e,transparent);box-shadow:0 0 15px #f4d58e}
+.scene-wedding{background:radial-gradient(circle at 50% 55%,#a77b54,#4c222d 75%)}
+.scene-wedding .hand{position:absolute;bottom:22px;width:82px;height:20px;border-radius:30px;background:linear-gradient(#f7dfb0,#c99c69);box-shadow:0 4px 10px #19090b55}
+.hand-left{left:calc(50% - 82px);transform:rotate(-22deg);transform-origin:right center;animation:takeHandLeft 2.8s ease-in-out infinite alternate}
+.hand-right{right:calc(50% - 82px);transform:rotate(22deg);transform-origin:left center;animation:takeHandRight 2.8s ease-in-out infinite alternate}
+.scene-wedding i{position:absolute;top:18px;font-size:28px;color:#ffe5a7;animation:sparkle 2s ease-in-out infinite}
+@keyframes petalFloat{0%,100%{transform:translateY(0) rotate(0);opacity:.6}50%{transform:translateY(-17px) rotate(120deg);opacity:1}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes slowTurn{to{transform:rotate(360deg)}}
+@keyframes processionMove{from{transform:translateX(35%)}to{transform:translateX(-35%)}}
+@keyframes takeHandLeft{from{transform:translateX(-10px) rotate(-22deg)}to{transform:translateX(7px) rotate(-5deg)}}
+@keyframes takeHandRight{from{transform:translateX(10px) rotate(22deg)}to{transform:translateX(-7px) rotate(5deg)}}
+@keyframes sparkle{0%,100%{opacity:.4;transform:scale(.8)}50%{opacity:1;transform:scale(1.2)}}
+.reveal-on-scroll{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.7,.2,1)}
+.reveal-on-scroll.is-visible{opacity:1;transform:translateY(0)}
+.event-card.reveal-on-scroll:nth-child(2){transition-delay:.08s}.event-card.reveal-on-scroll:nth-child(3){transition-delay:.16s}.event-card.reveal-on-scroll:nth-child(4){transition-delay:.24s}.event-card.reveal-on-scroll:nth-child(5){transition-delay:.32s}
+.guest-view .rsvp-panel{display:none}
+.guest-view #rsvp{padding-top:75px}
+.guest-view #rsvp .invite-area{margin-top:10px}
+.guest-view #celebrations .event-grid{max-width:1100px}
+.invite-event{flex-wrap:wrap}
+.count-label{display:flex;align-items:center;gap:10px;color:#d8c4aa;font-size:11px}
+.count-label input{width:70px;padding:9px;background:#fff;color:#241312;border:0}
+.event-venue{font-size:11px!important;color:#9b7650!important}
+.empty-invitation{grid-column:1/-1;text-align:center;padding:35px;color:#76553d}
+button:disabled{opacity:.6;cursor:wait}
+@media(max-width:700px){.hero{background-position:36% center;min-height:94svh}.hero:before{background:linear-gradient(90deg,#16090b77,#16090b44),linear-gradient(0deg,#16090b99,transparent 55%)}.hero-greeting{font-size:18px}.event-card{min-height:255px}.event-scene{height:105px}}
+@media(prefers-reduced-motion:reduce){.reveal-on-scroll{opacity:1;transform:none}.event-scene *, .event-scene:before{animation:none!important}}
