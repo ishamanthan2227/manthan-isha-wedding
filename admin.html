@@ -27,6 +27,10 @@
     .event-checks label{display:flex;gap:8px;align-items:center;color:#f5ead8;font-size:13px}
     .event-checks input{accent-color:#c8a36a}
     #newGuestResult{overflow-wrap:anywhere;margin-top:14px;color:#e8d3a9}
+    .guest-link{display:block;max-width:260px;overflow-wrap:anywhere;color:#e8d3a9}
+    .row-actions{display:flex;flex-wrap:wrap;gap:6px;min-width:190px}
+    .row-actions button,.row-actions a{font-size:9px;padding:8px 10px;min-height:34px;margin:0}
+    .danger-button{border:1px solid #c87870;background:#54252a;color:#ffe1d8;cursor:pointer}
     #dashboard{display:none}
     @media(max-width:600px){.admin-panel{padding:20px}.admin-section{padding:14px}}
   </style>
@@ -158,6 +162,65 @@
       table.appendChild(body); $(target).replaceChildren(table);
     }
 
+    function invitationUrl(code) {
+      return 'https://ishamanthan2227.github.io/manthan-isha-wedding/?g=' + encodeURIComponent(code || '');
+    }
+
+    function renderGuestTable(rows) {
+      const target=$('guestTable');
+      if(!rows||!rows.length){target.textContent='No records yet.';return;}
+      const table=document.createElement('table');table.className='admin-table';
+      const headers=['Family','Contact','Phone','Invitation code','Personal link','Actions'];
+      const thead=document.createElement('thead'),hr=document.createElement('tr');
+      headers.forEach(h=>{const th=document.createElement('th');th.textContent=h;hr.appendChild(th);});
+      thead.appendChild(hr);table.appendChild(thead);
+      const body=document.createElement('tbody');
+      rows.forEach(g=>{
+        const tr=document.createElement('tr');
+        [g.family_name,g.contact_name,g.phone,g.guest_code].forEach(value=>{
+          const td=document.createElement('td');td.textContent=value==null?'':String(value);tr.appendChild(td);
+        });
+        const url=invitationUrl(g.guest_code);
+        const linkCell=document.createElement('td'),link=document.createElement('a');
+        link.className='guest-link';link.href=url;link.target='_blank';link.rel='noopener';link.textContent='Open invitation';linkCell.appendChild(link);tr.appendChild(linkCell);
+        const actions=document.createElement('td'),wrap=document.createElement('div');wrap.className='row-actions';
+        const copy=document.createElement('button');copy.className='outline-button';copy.type='button';copy.textContent='COPY LINK';
+        copy.addEventListener('click',async()=>{
+          try{await navigator.clipboard.writeText(url);copy.textContent='COPIED';}
+          catch(e){window.prompt('Copy this invitation link:',url);}
+        });
+        const share=document.createElement('a');share.className='outline-button';share.textContent='WHATSAPP';share.target='_blank';share.rel='noopener';
+        share.href='https://wa.me/?text='+encodeURIComponent('Dear '+(g.contact_name||g.family_name)+',\nYou are warmly invited to celebrate with Manthan & Isha. Please open your personal invitation and submit your RSVP here: '+url);
+        const del=document.createElement('button');del.className='danger-button';del.type='button';del.textContent='DELETE';
+        del.addEventListener('click',()=>{
+          if(!window.confirm('Delete the invitation for '+(g.family_name||'this family')+'? Their invitation assignments will also be removed.'))return;
+          del.disabled=true;del.textContent='DELETING…';
+          postPayload({action:'adminDeleteGuest',token:sessionStorage.getItem('manthanIshaAdminToken'),guestCode:g.guest_code},result=>{
+            if(!result||!result.ok){del.disabled=false;del.textContent='DELETE';window.alert((result&&result.error)||'Could not delete this guest.');return;}
+            loadDashboard();
+          });
+        });
+        wrap.append(copy,share,del);actions.appendChild(wrap);tr.appendChild(actions);body.appendChild(tr);
+      });
+      table.appendChild(body);target.replaceChildren(table);
+    }
+
+    function formatDate(value) {
+      if(!value)return '';
+      const date=new Date(value);
+      if(Number.isNaN(date.getTime()))return String(value);
+      return new Intl.DateTimeFormat('en-IN',{day:'2-digit',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}).format(date);
+    }
+
+    function renderRsvpTable(rows) {
+      const formatted=(rows||[]).map(r=>({
+        ...r,
+        attending:String(r.attending).toLowerCase()==='true'?'Yes':'No',
+        guest_count:r.guest_count==null?'—':String(r.guest_count)
+      }));
+      renderTable('rsvpTable',formatted,[['Family','family_name'],['Contact','contact_name'],['Function','event_name'],['Attending','attending'],['People attending','guest_count']]);
+    }
+
     function loadDashboard() {
       const token = sessionStorage.getItem('manthanIshaAdminToken');
       if (!token) {
@@ -182,9 +245,9 @@
         $('eventCount').textContent=data.events.length;
         $('rsvpCount').textContent=data.rsvps.length;
         $('photoCount').textContent=data.uploads.length;
-        renderTable('guestTable',data.guests,[['Family','family_name'],['Contact','contact_name'],['Phone','phone'],['Invitation code','guest_code']]);
-        renderTable('eventTable',data.events,[['Function','event_name'],['Date','event_date'],['Time','event_time'],['Venue','venue'],['Active','active']]);
-        renderTable('rsvpTable',data.rsvps.slice().reverse().slice(0,30),[['Family','family_name'],['Function','event_name'],['Attending','attending'],['Guests','guest_count'],['Contact','contact_name']]);
+        renderGuestTable(data.guests);
+        renderTable('eventTable',data.events.map(e=>({...e,event_date:formatDate(e.event_date),active:String(e.active).toLowerCase()==='true'?'Yes':'No'})),[['Function','event_name'],['Date','event_date'],['Time','event_time'],['Venue','venue'],['Active','active']]);
+        renderRsvpTable(data.rsvps.slice().reverse().slice(0,30));
         renderTable('uploadTable',data.uploads.slice().reverse().slice(0,30),[['Function','event_name'],['File','file_name'],['Size (bytes)','file_size'],['Uploaded','timestamp']]);
         renderTable('announcementTable',data.announcements.slice().reverse().slice(0,30),[['Function','event_name'],['Status','status'],['Message','message'],['Updated','updated_at']]);
         $('dashStatus').textContent='Dashboard connected. Data loaded from your wedding spreadsheet.';
