@@ -1,11 +1,193 @@
-const cfg=window.WEDDING_CONFIG||{};const qs=new URLSearchParams(location.search);
-const $=id=>document.getElementById(id);
-document.querySelector('.menu-toggle')?.addEventListener('click',()=>document.querySelector('.topbar nav').classList.toggle('open'));
-document.querySelectorAll('.topbar nav a').forEach(a=>a.addEventListener('click',()=>document.querySelector('.topbar nav').classList.remove('open')));
-const inviteCode=qs.get('g')||qs.get('guest')||'';
-if(inviteCode){$('open-invite').textContent='LOAD MY INVITATION';$('open-invite').dataset.code=inviteCode;$('event-list').hidden=true;$('event-list').innerHTML='';}
-$('open-invite')?.addEventListener('click',async()=>{const code=$('open-invite').dataset.code||prompt('Enter the invitation code shared by the hosts:');if(!code)return;if(!cfg.apiUrl){alert('The wedding backend is not connected yet. Please check back soon.');return;}try{const d=await apiGet('guest',{code});if(!d.guest)throw Error('Invitation not found.');const events=d.events||[];$('event-list').innerHTML=events.map((e,i)=>`<article class="event-card"><span>${String(i+1).padStart(2,'0')} / YOUR INVITATION</span><h3>${safe(e.event_name)}</h3><p>${safe(e.event_date||'A celebration with our families.')}${e.event_time?' · '+safe(e.event_time):''}</p></article>`).join('');$('event-list').hidden=false;const note=document.querySelector('.section-note');if(note)note.textContent='These are the celebrations your family is invited to.';$('invite-area').hidden=false;$('guest-welcome').textContent=`Welcome, ${d.guest.family_name}!`; $('rsvp-events').innerHTML=events.map(e=>`<div class="invite-event"><label><input type="checkbox" data-event="${safe(e.event_id)}"> ${safe(e.event_name)}</label><input type="number" min="1" value="1" data-count="${safe(e.event_id)}" aria-label="Number attending"></div>`).join('');if(!events.length){$('rsvp-events').textContent='No functions have been assigned to this invitation yet.';}}catch(e){alert(e.message||'Unable to load invitation.');}});
-$('send-rsvp')?.addEventListener('click',async()=>{const responses=[...document.querySelectorAll('[data-event]')].map(x=>({eventId:x.dataset.event,attending:x.checked,guestCount:x.checked?Number(document.querySelector(`[data-count="${CSS.escape(x.dataset.event)}"]`).value):0}));if(!responses.some(x=>x.attending)){ $('rsvp-status').textContent='Please select at least one function.';return;}try{await apiPost({action:'rsvp',guestCode:inviteCode||$('open-invite').dataset.code,responses,notes:$('rsvp-note').value});$('rsvp-status').textContent='Thank you. Your RSVP has been received.';}catch(e){$('rsvp-status').textContent=e.message;}});
-function safe(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-async function apiGet(action,data={}){const u=new URL(cfg.apiUrl);u.searchParams.set('action',action);u.searchParams.set('callback','cb');Object.entries(data).forEach(([k,v])=>u.searchParams.set(k,v));return new Promise((resolve,reject)=>{const s=document.createElement('script');window.cb=x=>{delete window.cb;s.remove();x.ok?resolve(x):reject(Error(x.error||'Request failed'));};s.onerror=()=>reject(Error('Could not reach wedding backend.'));s.src=u.toString();document.body.appendChild(s);});}
-async function apiPost(payload){const f=document.createElement('form');f.method='POST';f.action=cfg.apiUrl;f.target='api-frame';const i=document.createElement('input');i.name='payload';i.value=JSON.stringify(payload);f.appendChild(i);let frame=document.getElementById('api-frame');if(!frame){frame=document.createElement('iframe');frame.name='api-frame';frame.id='api-frame';frame.hidden=true;document.body.appendChild(frame);}document.body.appendChild(f);f.submit();f.remove();return new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(Error('The server did not confirm the request. Please try again.')),20000);window.addEventListener('message',function handler(e){if(e.source!==frame.contentWindow&&e.source!==window)return;clearTimeout(timeout);window.removeEventListener('message',handler);e.data?.ok?resolve(e.data):reject(Error(e.data?.error||'Request failed'));},{once:false});});}
+const cfg = window.WEDDING_CONFIG || {};
+const qs = new URLSearchParams(location.search);
+const $ = id => document.getElementById(id);
+const inviteCode = (qs.get('g') || qs.get('guest') || '').trim();
+
+document.querySelector('.menu-toggle')?.addEventListener('click', () => {
+  document.querySelector('.topbar nav')?.classList.toggle('open');
+});
+document.querySelectorAll('.topbar nav a').forEach(a => a.addEventListener('click', () => {
+  document.querySelector('.topbar nav')?.classList.remove('open');
+}));
+
+function safe(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+function sceneFor(id) {
+  const scenes = {
+    HALDI:'<div class="event-scene scene-haldi"><i></i><i></i><i></i><span>✿</span></div>',
+    GARBA:'<div class="event-scene scene-garba"><i></i><i></i><i></i><span>✦</span></div>',
+    SATAK:'<div class="event-scene scene-satak"><span>❋</span><i></i><i></i></div>',
+    BARAAT:'<div class="event-scene scene-baraat"><span class="procession">✦　✦　✦　✦</span><i></i></div>',
+    WEDDING:'<div class="event-scene scene-wedding"><span class="hand hand-left"></span><span class="hand hand-right"></span><i>✧</i></div>'
+  };
+  return scenes[String(id || '').toUpperCase()] || '<div class="event-scene scene-default">✧</div>';
+}
+function renderEvent(event, index, personal) {
+  const id = String(event.event_id || '').toUpperCase();
+  const title = safe(event.event_name || id);
+  const date = safe(event.event_date || 'A celebration with our families.');
+  const time = event.event_time ? ' · ' + safe(event.event_time) : '';
+  const venue = event.venue ? '<p class="event-venue">' + safe(event.venue) + '</p>' : '';
+  return '<article class="event-card reveal-on-scroll is-visible">' + sceneFor(id) +
+    '<span>' + String(index + 1).padStart(2,'0') + ' / ' + (personal ? 'YOUR INVITATION' : 'CELEBRATION') +
+    '</span><h3>' + title + '</h3><p>' + date + time + '</p>' + venue + '</article>';
+}
+async function loadPersonalInvitation() {
+  if (!inviteCode) return;
+  document.body.classList.add('guest-view');
+  if (!cfg.apiUrl) { showInvitationError('The invitation service is temporarily unavailable. Please contact the hosts.'); return; }
+  try {
+    const data = await apiGet('guest', { code: inviteCode });
+    if (!data.guest) throw new Error('We could not find this invitation. Please contact the hosts.');
+    const guest = data.guest;
+    const events = data.events || [];
+    const family = guest.family_name || guest.contact_name || 'dear family';
+    const greeting = $('hero-greeting');
+    if (greeting) {
+      greeting.hidden = false;
+      greeting.textContent = 'A warm welcome to the ' + family + ' family — we are delighted to celebrate with you.';
+    }
+    const welcome = $('guest-welcome');
+    if (welcome) welcome.textContent = 'Dear ' + family + ' Family, you are warmly invited';
+    const intro = $('rsvp-intro');
+    if (intro) intro.hidden = true;
+    const eventList = $('event-list');
+    if (eventList) {
+      eventList.innerHTML = events.length
+        ? events.map((event, i) => renderEvent(event, i, true)).join('')
+        : '<p class="empty-invitation">No functions have been assigned to this invitation yet. Please contact the hosts.</p>';
+      eventList.hidden = false;
+    }
+    const note = document.querySelector('.section-note');
+    if (note) note.textContent = 'These are the celebrations reserved for your family. We cannot wait to welcome you.';
+    const rsvpArea = $('invite-area');
+    if (rsvpArea) rsvpArea.hidden = false;
+    const rsvpEvents = $('rsvp-events');
+    if (rsvpEvents) {
+      rsvpEvents.innerHTML = events.map(event =>
+        '<div class="invite-event"><label><input type="checkbox" data-event="' + safe(event.event_id) + '"> ' +
+        safe(event.event_name) + '</label><label class="count-label">People attending <input type="number" min="1" max="99" value="1" data-count="' +
+        safe(event.event_id) + '" aria-label="Number attending for ' + safe(event.event_name) + '"></label></div>'
+      ).join('');
+      if (!events.length) rsvpEvents.textContent = 'There are no assigned functions to RSVP for yet.';
+    }
+    const photoEvents = $('photo-events');
+    if (photoEvents) photoEvents.innerHTML = events.map(event =>
+      '<a href="photos.html?event=' + encodeURIComponent(event.event_id) + '">' +
+      safe(event.event_name).toUpperCase() + ' <span>↗</span></a>'
+    ).join('');
+    document.title = family + ' Family — Manthan & Isha Wedding';
+  } catch (error) {
+    showInvitationError(error.message || 'Unable to load your invitation. Please try again later.');
+  }
+}
+function showInvitationError(message) {
+  const greeting = $('hero-greeting');
+  if (greeting) { greeting.hidden = false; greeting.textContent = message; }
+}
+$('send-rsvp')?.addEventListener('click', async () => {
+  if (!inviteCode) { $('rsvp-status').textContent = 'Please open the personal invitation link shared by the hosts.'; return; }
+  const responses = [...document.querySelectorAll('[data-event]')].map(input => ({
+    eventId: input.dataset.event,
+    attending: input.checked,
+    guestCount: input.checked ? Math.max(1, Number(document.querySelector('[data-count="' + CSS.escape(input.dataset.event) + '"]').value) || 1) : 0
+  }));
+  if (!responses.some(item => item.attending)) { $('rsvp-status').textContent = 'Please select at least one function you will attend.'; return; }
+  const button = $('send-rsvp');
+  button.disabled = true;
+  button.textContent = 'SENDING…';
+  try {
+    await apiPost({ action:'rsvp', guestCode:inviteCode, responses, notes:$('rsvp-note').value });
+    $('rsvp-status').textContent = 'Thank you! Your RSVP has been received. We look forward to celebrating with you.';
+  } catch (error) {
+    $('rsvp-status').textContent = error.message || 'We could not confirm your RSVP. Please try again.';
+  } finally {
+    button.disabled = false;
+    button.textContent = 'SEND RSVP';
+  }
+});
+async function apiGet(action, data = {}) {
+  const url = new URL(cfg.apiUrl);
+  url.searchParams.set('action', action);
+  const callback = 'weddingCallback_' + Math.random().toString(36).slice(2);
+  url.searchParams.set('callback', callback);
+  Object.entries(data).forEach(([key, value]) => url.searchParams.set(key, value));
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    const cleanup = () => {
+      try { delete window[callback]; } catch (_) { window[callback] = undefined; }
+      script.remove();
+      clearTimeout(timer);
+    };
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(new Error('Your invitation took too long to load. Please refresh the page or contact the hosts.'));
+    }, 15000);
+    window[callback] = result => {
+      cleanup();
+      result?.ok ? resolve(result) : reject(new Error(result?.error || 'Unable to load invitation.'));
+    };
+    script.onerror = () => {
+      cleanup();
+      reject(new Error('We could not connect to the invitation service. Please contact the hosts.'));
+    };
+    script.src = url.toString();
+    document.body.appendChild(script);
+  });
+}
+async function apiPost(payload) {
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = cfg.apiUrl;
+  form.target = 'api-frame';
+  const field = document.createElement('input');
+  field.type = 'hidden';
+  field.name = 'payload';
+  field.value = JSON.stringify(payload);
+  form.appendChild(field);
+  let frame = document.getElementById('api-frame');
+  if (!frame) {
+    frame = document.createElement('iframe');
+    frame.name = 'api-frame';
+    frame.id = 'api-frame';
+    frame.hidden = true;
+    document.body.appendChild(frame);
+  }
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      window.removeEventListener('message', handler);
+      form.remove();
+      reject(new Error('The server did not confirm the request. Please try again.'));
+    }, 20000);
+    function handler(event) {
+      if (event.source !== frame.contentWindow && event.source !== window) return;
+      if (!event.data || typeof event.data.ok !== 'boolean') return;
+      clearTimeout(timeout);
+      window.removeEventListener('message', handler);
+      form.remove();
+      event.data.ok ? resolve(event.data) : reject(new Error(event.data.error || 'Request failed.'));
+    }
+    window.addEventListener('message', handler);
+    document.body.appendChild(form);
+    form.submit();
+  });
+}
+function initRevealAnimations() {
+  const elements = document.querySelectorAll('.section-pad, .event-card, .rsvp-panel, .memory-links a');
+  elements.forEach(element => element.classList.add('reveal-on-scroll'));
+  if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    elements.forEach(element => element.classList.add('is-visible'));
+    return;
+  }
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) { entry.target.classList.add('is-visible'); observer.unobserve(entry.target); }
+    });
+  }, { threshold:0.14, rootMargin:'0px 0px -45px 0px' });
+  elements.forEach(element => observer.observe(element));
+}
+initRevealAnimations();
+if (inviteCode) loadPersonalInvitation();
