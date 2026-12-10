@@ -88,7 +88,7 @@
           <div id="eventTable" class="admin-muted">No data loaded.</div>
         </section>
         <section class="admin-section">
-          <h3>Recent RSVPs</h3>
+          <h3>Latest RSVP by Guest &amp; Function</h3>
           <div id="rsvpTable" class="admin-muted">No data loaded.</div>
         </section>
         <section class="admin-section">
@@ -212,13 +212,38 @@
       return new Intl.DateTimeFormat('en-IN',{day:'2-digit',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}).format(date);
     }
 
+    function latestRsvpsByGuestAndEvent(rows) {
+      const latest = new Map();
+
+      (rows || []).forEach((r, index) => {
+        const guestCode = String(r.guest_code || '').trim().toUpperCase();
+        const eventId = String(r.event_id || '').trim();
+        const key = guestCode && eventId
+          ? guestCode + '::' + eventId
+          : 'unkeyed::' + index;
+
+        const previous = latest.get(key);
+        const currentTime = Date.parse(r.timestamp) || 0;
+        const previousTime = previous ? (Date.parse(previous.timestamp) || 0) : -1;
+
+        if (!previous || currentTime >= previousTime) {
+          latest.set(key, r);
+        }
+      });
+
+      return Array.from(latest.values()).sort((a, b) =>
+        (Date.parse(b.timestamp) || 0) - (Date.parse(a.timestamp) || 0)
+      );
+    }
+
     function renderRsvpTable(rows) {
       const formatted=(rows||[]).map(r=>({
         ...r,
+        timestamp:formatDate(r.timestamp),
         attending:String(r.attending).toLowerCase()==='true'?'Yes':'No',
         guest_count:r.guest_count==null?'—':String(r.guest_count)
       }));
-      renderTable('rsvpTable',formatted,[['Family','family_name'],['Contact','contact_name'],['Function','event_name'],['Attending','attending'],['People attending','guest_count']]);
+      renderTable('rsvpTable',formatted,[['Family','family_name'],['Contact','contact_name'],['Function','event_name'],['Attending','attending'],['People attending','guest_count'],['Latest response','timestamp']]);
     }
 
     function loadDashboard() {
@@ -247,7 +272,7 @@
         $('photoCount').textContent=data.uploads.length;
         renderGuestTable(data.guests);
         renderTable('eventTable',data.events.map(e=>({...e,event_date:formatDate(e.event_date),active:String(e.active).toLowerCase()==='true'?'Yes':'No'})),[['Function','event_name'],['Date','event_date'],['Time','event_time'],['Venue','venue'],['Active','active']]);
-        renderRsvpTable(data.rsvps.slice().reverse().slice(0,30));
+        renderRsvpTable(latestRsvpsByGuestAndEvent(data.rsvps));
         renderTable('uploadTable',data.uploads.slice().reverse().slice(0,30),[['Function','event_name'],['File','file_name'],['Size (bytes)','file_size'],['Uploaded','timestamp']]);
         renderTable('announcementTable',data.announcements.slice().reverse().slice(0,30),[['Function','event_name'],['Status','status'],['Message','message'],['Updated','updated_at']]);
         $('dashStatus').textContent='Dashboard connected. Data loaded from your wedding spreadsheet.';
