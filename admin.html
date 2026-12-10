@@ -88,7 +88,7 @@
           <div id="eventTable" class="admin-muted">No data loaded.</div>
         </section>
         <section class="admin-section">
-          <h3>Latest RSVP by Guest &amp; Function</h3>
+          <h3>RSVP by Guest &amp; Function</h3>
           <div id="rsvpTable" class="admin-muted">No data loaded.</div>
         </section>
         <section class="admin-section">
@@ -236,14 +236,123 @@
       );
     }
 
-    function renderRsvpTable(rows) {
-      const formatted=(rows||[]).map(r=>({
-        ...r,
-        timestamp:formatDate(r.timestamp),
-        attending:String(r.attending).toLowerCase()==='true'?'Yes':'No',
-        guest_count:r.guest_count==null?'—':String(r.guest_count)
-      }));
-      renderTable('rsvpTable',formatted,[['Family','family_name'],['Contact','contact_name'],['Function','event_name'],['Attending','attending'],['People attending','guest_count'],['Latest response','timestamp']]);
+    function renderRsvpTable(guests, events, rows) {
+      const target = $('rsvpTable');
+      const latestByGuestEvent = new Map();
+
+      (rows || []).forEach((r, index) => {
+        const guestCode = String(r.guest_code || '').trim().toUpperCase();
+        const eventId = String(r.event_id || '').trim();
+        if (!guestCode || !eventId) return;
+
+        const key = guestCode + '::' + eventId;
+        const previous = latestByGuestEvent.get(key);
+        const currentTime = Date.parse(r.timestamp) || 0;
+        const previousTime = previous ? (Date.parse(previous.timestamp) || 0) : -1;
+
+        if (!previous || currentTime >= previousTime) {
+          latestByGuestEvent.set(key, r);
+        }
+      });
+
+      const orderedEvents = (events || []).slice().sort((a, b) =>
+        Number(a.sort_order || 0) - Number(b.sort_order || 0)
+      );
+      const columns = [
+        ['Family', 'family_name'],
+        ['Contact', 'contact_name'],
+        ['Mobile No.', 'phone'],
+        ...orderedEvents.map(e => [e.event_name, String(e.event_id)])
+      ];
+
+      const table = document.createElement('table');
+      table.className = 'admin-table';
+      table.style.minWidth = Math.max(650, 360 + orderedEvents.length * 105) + 'px';
+
+      const thead = document.createElement('thead');
+      const headerRow = document.createElement('tr');
+      columns.forEach(([label]) => {
+        const th = document.createElement('th');
+        th.textContent = label;
+        headerRow.appendChild(th);
+      });
+      thead.appendChild(headerRow);
+      table.appendChild(thead);
+
+      const body = document.createElement('tbody');
+      const totals = {};
+      const familyTotals = {};
+      orderedEvents.forEach(e => {
+        totals[String(e.event_id)] = 0;
+        familyTotals[String(e.event_id)] = 0;
+      });
+
+      const orderedGuests = (guests || []).slice().sort((a, b) =>
+        String(a.family_name || '').localeCompare(String(b.family_name || ''))
+      );
+
+      orderedGuests.forEach(g => {
+        const tr = document.createElement('tr');
+        [g.family_name, g.contact_name, g.phone].forEach(value => {
+          const td = document.createElement('td');
+          td.textContent = value == null || value === '' ? '—' : String(value);
+          tr.appendChild(td);
+        });
+
+        orderedEvents.forEach(e => {
+          const eventId = String(e.event_id);
+          const response = latestByGuestEvent.get(
+            String(g.guest_code || '').trim().toUpperCase() + '::' + eventId
+          );
+          const td = document.createElement('td');
+          td.style.textAlign = 'center';
+
+          if (!response) {
+            td.textContent = '—';
+          } else {
+            const attending = String(response.attending).toLowerCase() === 'true';
+            const count = attending ? Math.max(0, Number(response.guest_count) || 0) : 0;
+            td.textContent = String(count);
+            if (count > 0) {
+              totals[eventId] += count;
+              familyTotals[eventId] += 1;
+            }
+          }
+          tr.appendChild(td);
+        });
+        body.appendChild(tr);
+      });
+
+      const totalRow = document.createElement('tr');
+      totalRow.style.fontWeight = 'bold';
+      const totalLabel = document.createElement('td');
+      totalLabel.colSpan = 3;
+      totalLabel.textContent = 'TOTAL PEOPLE ATTENDING';
+      totalRow.appendChild(totalLabel);
+      orderedEvents.forEach(e => {
+        const td = document.createElement('td');
+        td.style.textAlign = 'center';
+        td.textContent = String(totals[String(e.event_id)]);
+        totalRow.appendChild(td);
+      });
+      body.appendChild(totalRow);
+
+      const familyRow = document.createElement('tr');
+      familyRow.style.fontWeight = 'bold';
+      const familyLabel = document.createElement('td');
+      familyLabel.colSpan = 3;
+      familyLabel.textContent = 'FAMILIES ATTENDING';
+      familyRow.appendChild(familyLabel);
+      orderedEvents.forEach(e => {
+        const td = document.createElement('td');
+        td.style.textAlign = 'center';
+        td.textContent = String(familyTotals[String(e.event_id)]);
+        familyRow.appendChild(td);
+      });
+      body.appendChild(familyRow);
+
+      table.appendChild(body);
+      target.replaceChildren(table);
     }
 
     function loadDashboard() {
@@ -272,7 +381,7 @@
         $('photoCount').textContent=data.uploads.length;
         renderGuestTable(data.guests);
         renderTable('eventTable',data.events.map(e=>({...e,event_date:formatDate(e.event_date),active:String(e.active).toLowerCase()==='true'?'Yes':'No'})),[['Function','event_name'],['Date','event_date'],['Time','event_time'],['Venue','venue'],['Active','active']]);
-        renderRsvpTable(latestRsvpsByGuestAndEvent(data.rsvps));
+        renderRsvpTable(data.guests, data.events, data.rsvps);
         renderTable('uploadTable',data.uploads.slice().reverse().slice(0,30),[['Function','event_name'],['File','file_name'],['Size (bytes)','file_size'],['Uploaded','timestamp']]);
         renderTable('announcementTable',data.announcements.slice().reverse().slice(0,30),[['Function','event_name'],['Status','status'],['Message','message'],['Updated','updated_at']]);
         $('dashStatus').textContent='Dashboard connected. Data loaded from your wedding spreadsheet.';
