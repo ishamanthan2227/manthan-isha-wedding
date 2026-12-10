@@ -163,8 +163,14 @@ async function apiPost(payload) {
       reject(new Error('The server did not confirm the request. Please try again.'));
     }, 20000);
     function handler(event) {
-      if (event.source !== frame.contentWindow && event.source !== window) return;
-      if (!event.data || typeof event.data.ok !== 'boolean') return;
+      // Apps Script may deliver its HtmlService response through a nested
+      // googleusercontent frame rather than the original form iframe.
+      const trustedOrigin =
+        event.origin === 'https://script.google.com' ||
+        event.origin.endsWith('.googleusercontent.com');
+      if (!trustedOrigin) return;
+      if (!event.data || typeof event.data !== 'object' ||
+          typeof event.data.ok !== 'boolean') return;
       clearTimeout(timeout);
       window.removeEventListener('message', handler);
       form.remove();
