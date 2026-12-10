@@ -193,7 +193,7 @@
         share.href='https://wa.me/?text='+encodeURIComponent('Dear '+(g.contact_name||g.family_name)+',\nYou are warmly invited to celebrate with Manthan & Isha. Please open your personal invitation and submit your RSVP here: '+url);
         const del=document.createElement('button');del.className='danger-button';del.type='button';del.textContent='DELETE';
         del.addEventListener('click',()=>{
-          if(!window.confirm('Delete the invitation for '+(g.family_name||'this family')+'? Their invitation assignments will also be removed.'))return;
+          if(!window.confirm('Permanently delete the invitation for '+(g.family_name||'this family')+'? Their guest record, function assignments, and all RSVP history will be permanently deleted. This cannot be undone.'))return;
           del.disabled=true;del.textContent='DELETING…';
           postPayload({action:'adminDeleteGuest',token:sessionStorage.getItem('manthanIshaAdminToken'),guestCode:g.guest_code},result=>{
             if(!result||!result.ok){del.disabled=false;del.textContent='DELETE';window.alert((result&&result.error)||'Could not delete this guest.');return;}
