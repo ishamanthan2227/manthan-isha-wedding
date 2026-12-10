@@ -281,10 +281,8 @@
 
       const body = document.createElement('tbody');
       const totals = {};
-      const familyTotals = {};
       orderedEvents.forEach(e => {
         totals[String(e.event_id)] = 0;
-        familyTotals[String(e.event_id)] = 0;
       });
 
       const orderedGuests = (guests || []).slice().sort((a, b) =>
@@ -315,7 +313,6 @@
             td.textContent = String(count);
             if (count > 0) {
               totals[eventId] += count;
-              familyTotals[eventId] += 1;
             }
           }
           tr.appendChild(td);
@@ -336,20 +333,6 @@
         totalRow.appendChild(td);
       });
       body.appendChild(totalRow);
-
-      const familyRow = document.createElement('tr');
-      familyRow.style.fontWeight = 'bold';
-      const familyLabel = document.createElement('td');
-      familyLabel.colSpan = 3;
-      familyLabel.textContent = 'FAMILIES ATTENDING';
-      familyRow.appendChild(familyLabel);
-      orderedEvents.forEach(e => {
-        const td = document.createElement('td');
-        td.style.textAlign = 'center';
-        td.textContent = String(familyTotals[String(e.event_id)]);
-        familyRow.appendChild(td);
-      });
-      body.appendChild(familyRow);
 
       table.appendChild(body);
       target.replaceChildren(table);
