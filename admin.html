@@ -236,9 +236,18 @@
       );
     }
 
-    function renderRsvpTable(guests, events, rows) {
+    function renderRsvpTable(guests, events, rows, guestEvents) {
       const target = $('rsvpTable');
       const latestByGuestEvent = new Map();
+      const invitedPairs = new Set();
+
+      (guestEvents || []).forEach(assignment => {
+        if (String(assignment.invited).toLowerCase() !== 'false') {
+          const code = String(assignment.guest_code || '').trim().toUpperCase();
+          const eventId = String(assignment.event_id || '').trim();
+          if (code && eventId) invitedPairs.add(code + '::' + eventId);
+        }
+      });
 
       (rows || []).forEach((r, index) => {
         const guestCode = String(r.guest_code || '').trim().toUpperCase();
@@ -305,15 +314,14 @@
           const td = document.createElement('td');
           td.style.textAlign = 'center';
 
-          if (!response) {
+          const pairKey = String(g.guest_code || '').trim().toUpperCase() + '::' + eventId;
+          if (!invitedPairs.has(pairKey)) {
             td.textContent = '—';
           } else {
-            const attending = String(response.attending).toLowerCase() === 'true';
+            const attending = response && String(response.attending).toLowerCase() === 'true';
             const count = attending ? Math.max(0, Number(response.guest_count) || 0) : 0;
             td.textContent = String(count);
-            if (count > 0) {
-              totals[eventId] += count;
-            }
+            if (count > 0) totals[eventId] += count;
           }
           tr.appendChild(td);
         });
@@ -364,7 +372,7 @@
         $('photoCount').textContent=data.uploads.length;
         renderGuestTable(data.guests);
         renderTable('eventTable',data.events.map(e=>({...e,event_date:formatDate(e.event_date),active:String(e.active).toLowerCase()==='true'?'Yes':'No'})),[['Function','event_name'],['Date','event_date'],['Time','event_time'],['Venue','venue'],['Active','active']]);
-        renderRsvpTable(data.guests, data.events, data.rsvps);
+        renderRsvpTable(data.guests, data.events, data.rsvps, data.guestEvents);
         renderTable('uploadTable',data.uploads.slice().reverse().slice(0,30),[['Function','event_name'],['File','file_name'],['Size (bytes)','file_size'],['Uploaded','timestamp']]);
         renderTable('announcementTable',data.announcements.slice().reverse().slice(0,30),[['Function','event_name'],['Status','status'],['Message','message'],['Updated','updated_at']]);
         $('dashStatus').textContent='Dashboard connected. Data loaded from your wedding spreadsheet.';
