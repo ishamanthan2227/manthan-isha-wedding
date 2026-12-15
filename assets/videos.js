@@ -204,10 +204,13 @@
       }, 60000);
 
       const handler = (event) => {
-       if (event.source !== frame.contentWindow) {
+       const allowedOrigin =
+          event.origin === 'https://script.google.com' ||
+          event.origin.endsWith('.googleusercontent.com');
+
+        if (!allowedOrigin) {
           return;
         }
-
         if (!event.data || typeof event.data.ok !== 'boolean') {
           return;
         }
