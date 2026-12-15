@@ -1,5 +1,4 @@
 
-
 (() => {
   const cfg = window.WEDDING_CONFIG || {};
   const eventId =
@@ -93,7 +92,8 @@
       status.textContent = 'Uploading video…';
 
       // Upload directly to Google Drive.
-      const uploaded = await uploadToDrive(
+      // The browser does not need to read the Drive response.
+      await uploadToDrive(
         session.uploadUrl,
         file,
         (percent) => {
@@ -101,28 +101,27 @@
           status.textContent = `Uploading video… ${percent}%`;
         }
       );
-      
-      console.log('GOOGLE DRIVE UPLOAD RESPONSE:', uploaded);
-      if (!uploaded.id) {
-        throw new Error('Google Drive did not confirm the uploaded video.');
-      }
 
-      status.textContent = 'Verifying video…';
+      status.textContent = 'Verifying video in Google Drive…';
 
-      // Ask Apps Script to verify and register the uploaded file.
+      // Apps Script finds the file using its uploadKey,
+      // verifies it and registers it in VIDEO_UPLOADS.
       await post({
         action: 'videoUploadComplete',
-        fileId: uploaded.id,
         eventId,
         uploadKey: session.uploadKey
       });
 
       progress.value = 100;
-      status.textContent = 'Video uploaded successfully. Thank you! ❤️';
+      status.textContent =
+        'Video uploaded successfully. Thank you! ❤️';
+
       input.value = '';
 
     } catch (error) {
       status.textContent = 'Upload failed: ' + error.message;
+      console.error('WEDDING VIDEO UPLOAD ERROR:', error);
+
     } finally {
       button.disabled = false;
     }
@@ -131,8 +130,10 @@
   function uploadToDrive(uploadUrl, file, onProgress) {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
+      let allBytesSent = false;
 
       xhr.open('PUT', uploadUrl, true);
+
       xhr.setRequestHeader(
         'Content-Range',
         `bytes 0-${file.size - 1}/${file.size}`
@@ -140,17 +141,25 @@
 
       xhr.upload.onprogress = (event) => {
         if (event.lengthComputable) {
-          onProgress(Math.round((event.loaded / event.total) * 100));
+          onProgress(
+            Math.round((event.loaded / event.total) * 100)
+          );
+
+          if (event.loaded >= file.size) {
+            allBytesSent = true;
+          }
         }
+      };
+
+      // This event indicates the browser has finished sending
+      // the request body, even if it cannot read Google's response.
+      xhr.upload.onload = () => {
+        allBytesSent = true;
       };
 
       xhr.onload = () => {
         if (xhr.status === 200 || xhr.status === 201) {
-          try {
-            resolve(JSON.parse(xhr.responseText));
-          } catch {
-            reject(new Error('Invalid response from Google Drive.'));
-          }
+          resolve({ transferSent: true });
         } else {
           reject(new Error(
             `Google Drive upload error (${xhr.status}).`
@@ -158,17 +167,24 @@
         }
       };
 
-    xhr.onerror = () => {
-      console.error('DRIVE UPLOAD ERROR:', {
-        status: xhr.status,
-        response: xhr.responseText,
-        readyState: xhr.readyState
-      });
+      xhr.onerror = () => {
+        console.error('DRIVE UPLOAD ERROR:', {
+          status: xhr.status,
+          response: xhr.responseText,
+          readyState: xhr.readyState,
+          allBytesSent
+        });
 
-      reject(new Error(
-        'Drive response blocked by browser. Check Console.'
-      ));
-    };
+        // Let Apps Script independently verify the file.
+        // Do not treat this as proof that the upload succeeded.
+        if (allBytesSent) {
+          resolve({ transferSent: true });
+        } else {
+          reject(new Error(
+            'Network error during video upload. Please try again.'
+          ));
+        }
+      };
 
       xhr.onabort = () => {
         reject(new Error('Upload was cancelled.'));
@@ -180,7 +196,8 @@
 
   function post(data) {
     return new Promise((resolve, reject) => {
-      const frame = document.getElementById('video-api-frame') ||
+      const frame =
+        document.getElementById('video-api-frame') ||
         document.createElement('iframe');
 
       frame.id = 'video-api-frame';
@@ -200,8 +217,8 @@
       field.type = 'hidden';
       field.name = 'payload';
       field.value = JSON.stringify(data);
-      form.appendChild(field);
 
+      form.appendChild(field);
       document.body.appendChild(form);
 
       const timeout = setTimeout(() => {
@@ -211,7 +228,12 @@
       }, 60000);
 
       const handler = (event) => {
-        console.log('VIDEO API MESSAGE:', event.origin, event.data);
+        console.log(
+          'VIDEO API MESSAGE:',
+          event.origin,
+          event.data
+        );
+
         const allowedOrigin =
           event.origin === 'https://script.google.com' ||
           event.origin.endsWith('.googleusercontent.com');
@@ -219,7 +241,9 @@
         if (!allowedOrigin) {
           return;
         }
-        if (!event.data || typeof event.data.ok !== 'boolean') {
+
+        if (!event.data ||
+            typeof event.data.ok !== 'boolean') {
           return;
         }
 
@@ -230,11 +254,14 @@
         if (event.data.ok) {
           resolve(event.data);
         } else {
-          reject(new Error(event.data.error || 'Server request failed.'));
+          reject(new Error(
+            event.data.error || 'Server request failed.'
+          ));
         }
       };
 
       window.addEventListener('message', handler);
+
       form.submit();
       form.remove();
     });
