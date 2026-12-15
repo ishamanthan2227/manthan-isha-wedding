@@ -127,6 +127,154 @@
     }
   });
 
+  // Public wedding video gallery
+  const gallerySection = document.createElement('section');
+  gallerySection.className = 'rsvp-panel';
+  gallerySection.style.marginTop = '30px';
+
+  gallerySection.innerHTML = `
+    <h3>Wedding Video Highlights</h3>
+    <p class="body-copy">
+      Relive our celebrations through videos shared by family and friends.
+    </p>
+    <div id="public-video-gallery">
+      Loading wedding videos…
+    </div>
+  `;
+
+  section.insertAdjacentElement('afterend', gallerySection);
+
+  const gallery = gallerySection.querySelector(
+    '#public-video-gallery'
+  );
+
+  loadPublicVideos();
+
+  async function loadPublicVideos() {
+    try {
+      const result = await post({
+        action: 'videoList'
+      });
+
+      const videos = Array.isArray(result.videos)
+        ? result.videos
+        : [];
+
+      gallery.replaceChildren();
+
+      if (!videos.length) {
+        gallery.textContent =
+          'No public videos have been uploaded yet.';
+        return;
+      }
+
+      const groups = {};
+
+      videos.forEach(video => {
+        const name = video.eventName || 'Other Celebrations';
+
+        if (!groups[name]) {
+          groups[name] = [];
+        }
+
+        groups[name].push(video);
+      });
+
+      Object.entries(groups).forEach(([eventName, items]) => {
+        const heading = document.createElement('h4');
+        heading.textContent = eventName;
+        heading.style.marginTop = '25px';
+        gallery.appendChild(heading);
+
+        items.forEach(video => {
+          const card = document.createElement('div');
+          card.style.margin = '18px 0';
+          card.style.padding = '16px';
+          card.style.border = '1px solid rgba(180,150,100,.3)';
+          card.style.borderRadius = '12px';
+
+          const filename = document.createElement('p');
+          filename.textContent = video.fileName || 'Wedding video';
+          filename.style.fontWeight = 'bold';
+
+          const previewHost = document.createElement('div');
+          previewHost.style.width = '100%';
+          previewHost.style.marginTop = '12px';
+
+          const previewButton = document.createElement('button');
+          previewButton.className = 'gold-button';
+          previewButton.textContent = 'PLAY 10-SECOND PREVIEW';
+
+          previewButton.addEventListener('click', () => {
+            previewButton.disabled = true;
+            previewButton.textContent = 'Loading preview…';
+
+            const frame = document.createElement('iframe');
+
+            frame.width = '100%';
+            frame.height = '240';
+            frame.style.border = '0';
+            frame.style.borderRadius = '8px';
+            frame.allow = 'autoplay; encrypted-media';
+            frame.allowFullscreen = true;
+            frame.title = '10-second wedding video preview';
+
+            let timerStarted = false;
+
+            frame.addEventListener('load', () => {
+              if (timerStarted) return;
+              timerStarted = true;
+
+              previewButton.textContent = 'Preview playing…';
+
+              setTimeout(() => {
+                frame.src = 'about:blank';
+                frame.remove();
+
+                const ended = document.createElement('p');
+                ended.textContent =
+                  '10-second preview ended. Download the full video below.';
+
+                previewHost.replaceChildren(ended);
+              }, 10000);
+            });
+
+            frame.src =
+              'https://drive.google.com/file/d/' +
+              encodeURIComponent(video.fileId) +
+              '/preview?autoplay=1';
+
+            previewHost.replaceChildren(frame);
+          });
+
+          const download = document.createElement('a');
+          download.className = 'gold-button';
+          download.textContent = 'DOWNLOAD FULL VIDEO';
+          download.href = video.downloadUrl ||
+            'https://drive.google.com/uc?export=download&id=' +
+            encodeURIComponent(video.fileId);
+          download.target = '_blank';
+          download.rel = 'noopener noreferrer';
+          download.style.display = 'inline-block';
+          download.style.marginTop = '12px';
+          download.style.textDecoration = 'none';
+
+          card.appendChild(filename);
+          card.appendChild(previewButton);
+          card.appendChild(previewHost);
+          card.appendChild(download);
+
+          gallery.appendChild(card);
+        });
+      });
+
+    } catch (error) {
+      console.error('PUBLIC VIDEO GALLERY ERROR:', error);
+      gallery.textContent =
+        'Unable to load videos. Please refresh the page.';
+    }
+  }
+
   function uploadToDrive(uploadUrl, file, onProgress) {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
