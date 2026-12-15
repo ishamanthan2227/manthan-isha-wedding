@@ -204,15 +204,7 @@
       }, 60000);
 
       const handler = (event) => {
-        const origin = event.origin || '';
-
-        if (
-          event.source !== frame.contentWindow ||
-          !(
-            origin === 'https://script.google.com' ||
-            origin.endsWith('.googleusercontent.com')
-          )
-        ) {
+       if (event.source !== frame.contentWindow) {
           return;
         }
 
