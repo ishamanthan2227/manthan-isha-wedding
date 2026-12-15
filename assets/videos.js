@@ -101,7 +101,8 @@
           status.textContent = `Uploading video… ${percent}%`;
         }
       );
-
+      
+      console.log('GOOGLE DRIVE UPLOAD RESPONSE:', uploaded);
       if (!uploaded.id) {
         throw new Error('Google Drive did not confirm the uploaded video.');
       }
