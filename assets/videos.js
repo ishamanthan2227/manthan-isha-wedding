@@ -158,11 +158,17 @@
         }
       };
 
-      xhr.onerror = () => {
-        reject(new Error(
-          'Network or browser connection error during upload.'
-        ));
-      };
+    xhr.onerror = () => {
+      console.error('DRIVE UPLOAD ERROR:', {
+        status: xhr.status,
+        response: xhr.responseText,
+        readyState: xhr.readyState
+      });
+
+      reject(new Error(
+        'Drive response blocked by browser. Check Console.'
+      ));
+    };
 
       xhr.onabort = () => {
         reject(new Error('Upload was cancelled.'));
