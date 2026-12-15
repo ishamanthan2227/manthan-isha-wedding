@@ -204,7 +204,8 @@
       }, 60000);
 
       const handler = (event) => {
-       const allowedOrigin =
+        console.log('VIDEO API MESSAGE:', event.origin, event.data);
+        const allowedOrigin =
           event.origin === 'https://script.google.com' ||
           event.origin.endsWith('.googleusercontent.com');
 
