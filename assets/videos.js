@@ -103,20 +103,44 @@
       );
 
       status.textContent = 'Verifying video in Google Drive…';
+  
+    // Verify and register the uploaded video.
+    const completion = await post({
+      action: 'videoUploadComplete',
+      eventId,
+      uploadKey: session.uploadKey
+    });
 
-      // Apps Script finds the file using its uploadKey,
-      // verifies it and registers it in VIDEO_UPLOADS.
+    progress.value = 100;
+    input.value = '';
+
+    status.textContent = 'Video uploaded. Creating thumbnail…';
+
+    try {
+      // Capture a frame from the original video.
+      const thumbnailBase64 = await createVideoThumbnail(file);
+
+      // Save the thumbnail in Google Drive.
       await post({
-        action: 'videoUploadComplete',
+        action: 'videoThumbnail',
+        fileId: completion.fileId,
         eventId,
-        uploadKey: session.uploadKey
+        thumbnailBase64
       });
 
-      progress.value = 100;
       status.textContent =
-        'Video uploaded successfully. Thank you! ❤️';
+        'Video and thumbnail uploaded successfully! ❤️';
 
-      input.value = '';
+      // Refresh the public gallery.
+      await loadPublicVideos();
+
+    } catch (thumbnailError) {
+      console.error('THUMBNAIL ERROR:', thumbnailError);
+
+      status.textContent =
+        'Video uploaded successfully, but thumbnail creation failed.';
+    }
+
 
     } catch (error) {
       status.textContent = 'Upload failed: ' + error.message;
@@ -274,6 +298,92 @@
         'Unable to load videos. Please refresh the page.';
     }
   }
+  
+function createVideoThumbnail(file) {
+  return new Promise((resolve, reject) => {
+    const video = document.createElement('video');
+    const objectUrl = URL.createObjectURL(file);
+    const canvas = document.createElement('canvas');
+    let finished = false;
+
+    const cleanup = () => {
+      URL.revokeObjectURL(objectUrl);
+      video.removeAttribute('src');
+      video.load();
+    };
+
+    const fail = (message) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timeout);
+      cleanup();
+      reject(new Error(message));
+    };
+
+    const capture = () => {
+      if (finished) return;
+
+      if (!video.videoWidth || !video.videoHeight) {
+        fail('Could not read a video frame.');
+        return;
+      }
+
+      finished = true;
+      clearTimeout(timeout);
+
+      const width = Math.min(video.videoWidth, 640);
+      const height = Math.round(
+        width * video.videoHeight / video.videoWidth
+      );
+
+      canvas.width = width;
+      canvas.height = height;
+
+      const context = canvas.getContext('2d');
+
+      if (!context) {
+        cleanup();
+        reject(new Error('Could not create thumbnail.'));
+        return;
+      }
+
+      context.drawImage(video, 0, 0, width, height);
+
+      const image = canvas.toDataURL('image/jpeg', 0.75);
+
+      cleanup();
+
+      resolve(image.split(',')[1]);
+    };
+
+    const timeout = setTimeout(() => {
+      fail('Video thumbnail generation timed out.');
+    }, 20000);
+
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+
+    video.addEventListener('error', () => {
+      fail('This video format cannot generate a thumbnail.');
+    });
+
+    video.addEventListener('loadeddata', () => {
+      if (video.duration > 1) {
+        video.addEventListener('seeked', capture, {
+          once: true
+        });
+
+        video.currentTime = 1;
+      } else {
+        capture();
+      }
+    }, { once: true });
+
+    video.src = objectUrl;
+    video.load();
+  });
+}
 
   function uploadToDrive(uploadUrl, file, onProgress) {
     return new Promise((resolve, reject) => {
