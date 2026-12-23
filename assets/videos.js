@@ -1,10 +1,10 @@
+
 (() => {
   const cfg = window.WEDDING_CONFIG || {};
   const eventId =
     new URLSearchParams(location.search).get('event') || 'WEDDING';
 
   const MAX_VIDEO_SIZE = 500 * 1024 * 1024;
-  const PREVIEW_SECONDS = 8;
 
   // -----------------------------------------------------
   // VIDEO UPLOAD PANEL
@@ -44,57 +44,12 @@
   }
 
   const input = uploadSection.querySelector('#wedding-video-file');
-  const uploadButton = uploadSection.querySelector('#wedding-video-upload');
+  const uploadButton =
+    uploadSection.querySelector('#wedding-video-upload');
   const status = uploadSection.querySelector('#wedding-video-status');
-  const progress = uploadSection.querySelector('#wedding-video-progress');
+  const progress =
+    uploadSection.querySelector('#wedding-video-progress');
 
-  // Generate thumbnail for the already-uploaded Haldi video.
-  const thumbnailButton = document.createElement('button');
-  thumbnailButton.type = 'button';
-  thumbnailButton.className = 'gold-button';
-  thumbnailButton.textContent = 'GENERATE EXISTING HALDI THUMBNAIL';
-  thumbnailButton.style.marginTop = '12px';
-
-  uploadButton.insertAdjacentElement('afterend', thumbnailButton);
-
-  thumbnailButton.addEventListener('click', async () => {
-    const file = input.files && input.files[0];
-
-    if (!file) {
-      status.textContent = 'Please select the existing Haldi video.';
-      return;
-    }
-
-    if (file.name !== 'IMG_20230101_171338.mp4') {
-      status.textContent = 'Please select IMG_20230101_171338.mp4.';
-      return;
-    }
-
-    thumbnailButton.disabled = true;
-    status.textContent = 'Generating thumbnail…';
-
-    try {
-      const thumbnailBase64 = await createVideoThumbnail(file);
-
-      await post({
-        action: 'videoThumbnail',
-        fileId: '1g5lxdSJysIE8rqfChkP-p7IfixmBVQgW',
-        eventId: 'HALDI',
-        thumbnailBase64
-      });
-
-      status.textContent = 'Haldi thumbnail saved successfully! ❤️';
-
-      await loadPublicVideos();
-  
-    } catch (error) {
-      console.error('THUMBNAIL ERROR:', error);
-      status.textContent = 'Thumbnail failed: ' + error.message;
-
-    } finally {
-      thumbnailButton.disabled = false;
-    }
-  });
   // -----------------------------------------------------
   // PUBLIC VIDEO GALLERY
   // -----------------------------------------------------
@@ -105,8 +60,7 @@
   gallerySection.innerHTML = `
     <h3>Wedding Video Highlights</h3>
     <p class="body-copy">
-      Hover over a video to watch a short, muted preview.
-      On mobile, tap the thumbnail.
+      Watch and download memories from our celebrations.
     </p>
     <div id="public-video-gallery">
       Loading wedding videos…
@@ -115,9 +69,8 @@
 
   uploadSection.insertAdjacentElement('afterend', gallerySection);
 
-  const gallery = gallerySection.querySelector('#public-video-gallery');
-
-  loadPublicVideos();
+  const gallery =
+    gallerySection.querySelector('#public-video-gallery');
 
   // -----------------------------------------------------
   // VIDEO UPLOAD
@@ -167,14 +120,18 @@
 
       status.textContent = 'Uploading video…';
 
-      await uploadToDrive(session.uploadUrl, file, percent => {
-        progress.value = percent;
-        status.textContent = `Uploading video… ${percent}%`;
-      });
+      await uploadToDrive(
+        session.uploadUrl,
+        file,
+        percent => {
+          progress.value = percent;
+          status.textContent = `Uploading video… ${percent}%`;
+        }
+      );
 
       status.textContent = 'Verifying video in Google Drive…';
 
-      // Apps Script locates and registers the uploaded video.
+      // Apps Script finds and registers the uploaded file.
       const completion = await post({
         action: 'videoUploadComplete',
         eventId,
@@ -183,7 +140,7 @@
 
       if (!completion.fileId) {
         throw new Error(
-          'Video was registered, but the server did not return its file ID. Check VIDEO_UPLOADS.'
+          'Video was registered, but the server did not return its file ID.'
         );
       }
 
@@ -193,10 +150,9 @@
       status.textContent = 'Video uploaded. Creating thumbnail…';
 
       try {
-        // Capture a frame from the original local video.
-        const thumbnailBase64 = await createVideoThumbnail(file);
+        const thumbnailBase64 =
+          await createVideoThumbnail(file);
 
-        // Save the thumbnail in Google Drive.
         await post({
           action: 'videoThumbnail',
           fileId: completion.fileId,
@@ -214,7 +170,7 @@
           'Video uploaded successfully, but thumbnail creation failed.';
       }
 
-      // Refresh public gallery.
+      // Refresh gallery after upload.
       await loadPublicVideos();
 
     } catch (error) {
@@ -225,6 +181,39 @@
       uploadButton.disabled = false;
     }
   });
+
+  // -----------------------------------------------------
+  // THUMBNAIL URL
+  // -----------------------------------------------------
+  function getThumbnailUrl(video) {
+    const savedUrl = String(video.thumbnailUrl || '').trim();
+
+    if (!savedUrl) return '';
+
+    try {
+      const parsed = new URL(savedUrl);
+
+      const imageId =
+        parsed.searchParams.get('id') ||
+        parsed.searchParams.get('fileId');
+
+      // Use the Drive thumbnail endpoint for saved Drive images.
+      if (
+        imageId &&
+        parsed.hostname === 'drive.google.com'
+      ) {
+        return (
+          'https://drive.google.com/thumbnail?id=' +
+          encodeURIComponent(imageId) +
+          '&sz=w1000'
+        );
+      }
+    } catch (error) {
+      console.warn('Could not normalize thumbnail URL:', error);
+    }
+
+    return savedUrl;
+  }
 
   // -----------------------------------------------------
   // LOAD PUBLIC VIDEOS
@@ -247,7 +236,7 @@
         return;
       }
 
-      // Group videos by wedding function.
+      // Group by wedding function.
       const groups = {};
 
       videos.forEach(video => {
@@ -285,26 +274,21 @@
           card.style.background = '#171513';
           card.style.color = '#fff';
 
-          // Thumbnail and preview area.
+          // ---------------------------------------------
+          // MEDIA AREA
+          // ---------------------------------------------
           const media = document.createElement('div');
 
           media.style.position = 'relative';
           media.style.width = '100%';
           media.style.aspectRatio = '16 / 9';
           media.style.overflow = 'hidden';
-          media.style.background =
-            'linear-gradient(135deg,#51402e,#171513)';
-          media.style.cursor = 'pointer';
+          media.style.background = '#252019';
 
-          media.tabIndex = 0;
-          media.setAttribute('role', 'button');
-          media.setAttribute(
-            'aria-label',
-            `Play a short preview of ${video.fileName || eventName}`
-          );
-
-          // Thumbnail image.
+          // Thumbnail.
           const thumbnail = document.createElement('img');
+
+          const thumbnailUrl = getThumbnailUrl(video);
 
           thumbnail.alt =
             `Thumbnail for ${video.fileName || eventName}`;
@@ -316,70 +300,107 @@
           thumbnail.style.height = '100%';
           thumbnail.style.objectFit = 'cover';
           thumbnail.style.display =
-            video.thumbnailUrl ? 'block' : 'none';
+            thumbnailUrl ? 'block' : 'none';
 
-          // Fallback when no thumbnail exists.
+          if (thumbnailUrl) {
+            thumbnail.src = thumbnailUrl;
+          }
+
+          // Fallback if thumbnail is unavailable.
           const placeholder = document.createElement('div');
 
-          placeholder.textContent = `▶  ${eventName}`;
+          placeholder.textContent = eventName;
           placeholder.style.position = 'absolute';
           placeholder.style.inset = '0';
           placeholder.style.display =
-            video.thumbnailUrl ? 'none' : 'flex';
+            thumbnailUrl ? 'none' : 'flex';
           placeholder.style.alignItems = 'center';
           placeholder.style.justifyContent = 'center';
-          placeholder.style.padding = '12px';
           placeholder.style.color = '#fff';
-          placeholder.style.textAlign = 'center';
           placeholder.style.fontSize = '14px';
-
-          if (video.thumbnailUrl) {
-            thumbnail.src = video.thumbnailUrl;
-          }
 
           thumbnail.addEventListener('error', () => {
             thumbnail.style.display = 'none';
             placeholder.style.display = 'flex';
           });
 
-         // Google Drive embedded preview player.
-        const preview = document.createElement('iframe');
+          // Embedded Google Drive player.
+          const preview = document.createElement('iframe');
 
-        preview.title = 'Wedding video preview';
-        preview.allow = 'autoplay; fullscreen';
-        preview.allowFullscreen = true;
-        preview.frameBorder = '0';
+          preview.title =
+            `Wedding video: ${video.fileName || eventName}`;
 
-        preview.style.position = 'absolute';
-        preview.style.inset = '0';
-        preview.style.width = '100%';
-        preview.style.height = '100%';
-        preview.style.border = '0';
-        preview.style.display = 'none';
+          preview.allow =
+            'autoplay; encrypted-media; fullscreen';
 
-          // Hover instruction.
-          const overlay = document.createElement('div');
+          preview.allowFullscreen = true;
+          preview.frameBorder = '0';
 
-          overlay.textContent = '▶  HOVER TO PREVIEW';
-          overlay.style.position = 'absolute';
-          overlay.style.left = '10px';
-          overlay.style.bottom = '10px';
-          overlay.style.padding = '7px 11px';
-          overlay.style.borderRadius = '20px';
-          overlay.style.background = 'rgba(0,0,0,.75)';
-          overlay.style.color = '#fff';
-          overlay.style.fontSize = '10px';
-          overlay.style.letterSpacing = '1px';
-          overlay.style.pointerEvents = 'none';
+          preview.style.position = 'absolute';
+          preview.style.inset = '0';
+          preview.style.width = '100%';
+          preview.style.height = '100%';
+          preview.style.border = '0';
+          preview.style.display = 'none';
+          preview.style.zIndex = '2';
+
+          // Central play button.
+          const playButton = document.createElement('button');
+
+          playButton.type = 'button';
+          playButton.textContent = '▶';
+          playButton.setAttribute('aria-label', 'Play video');
+
+          playButton.style.position = 'absolute';
+          playButton.style.left = '50%';
+          playButton.style.top = '50%';
+          playButton.style.transform =
+            'translate(-50%, -50%)';
+          playButton.style.width = '64px';
+          playButton.style.height = '64px';
+          playButton.style.borderRadius = '50%';
+          playButton.style.border = '2px solid #fff';
+          playButton.style.background = 'rgba(0,0,0,.72)';
+          playButton.style.color = '#fff';
+          playButton.style.fontSize = '25px';
+          playButton.style.cursor = 'pointer';
+          playButton.style.zIndex = '1';
+
+          // Close player button.
+          const closeButton = document.createElement('button');
+
+          closeButton.type = 'button';
+          closeButton.textContent = '×';
+          closeButton.setAttribute(
+            'aria-label',
+            'Close video player'
+          );
+
+          closeButton.style.position = 'absolute';
+          closeButton.style.top = '8px';
+          closeButton.style.right = '8px';
+          closeButton.style.width = '34px';
+          closeButton.style.height = '34px';
+          closeButton.style.border = '0';
+          closeButton.style.borderRadius = '50%';
+          closeButton.style.background = 'rgba(0,0,0,.8)';
+          closeButton.style.color = '#fff';
+          closeButton.style.fontSize = '23px';
+          closeButton.style.cursor = 'pointer';
+          closeButton.style.display = 'none';
+          closeButton.style.zIndex = '3';
 
           media.append(
             thumbnail,
             placeholder,
             preview,
-            overlay
+            playButton,
+            closeButton
           );
 
-          // Filename and download link.
+          // ---------------------------------------------
+          // VIDEO DETAILS
+          // ---------------------------------------------
           const details = document.createElement('div');
           details.style.padding = '14px';
 
@@ -396,7 +417,8 @@
           const download = document.createElement('a');
 
           download.href = video.downloadUrl ||
-            `https://drive.google.com/uc?export=download&id=${encodeURIComponent(video.fileId)}`;
+            'https://drive.google.com/uc?export=download&id=' +
+            encodeURIComponent(video.fileId);
 
           download.target = '_blank';
           download.rel = 'noopener noreferrer';
@@ -411,86 +433,56 @@
           card.append(media, details);
           grid.appendChild(card);
 
-       let previewActive = false;
-let previewTimer = null;
+          // ---------------------------------------------
+          // OPEN PLAYER IN SAME CARD
+          // ---------------------------------------------
+          let playerOpen = false;
 
-// Stop preview and restore thumbnail.
-const stopPreview = () => {
-  if (!previewActive) return;
+          function closePlayer() {
+            if (!playerOpen) return;
 
-  previewActive = false;
+            playerOpen = false;
 
-  clearTimeout(previewTimer);
-  previewTimer = null;
+            preview.removeAttribute('src');
+            preview.style.display = 'none';
 
-  preview.onload = null;
-  preview.removeAttribute('src');
-  preview.style.display = 'none';
+            thumbnail.style.display =
+              thumbnailUrl ? 'block' : 'none';
 
-  thumbnail.style.display =
-    video.thumbnailUrl ? 'block' : 'none';
+            placeholder.style.display =
+              thumbnailUrl ? 'none' : 'flex';
 
-  placeholder.style.display =
-    video.thumbnailUrl ? 'none' : 'flex';
+            playButton.style.display = 'block';
+            closeButton.style.display = 'none';
+          }
 
-  overlay.style.display = 'block';
-};
+          function openPlayer() {
+            if (playerOpen || !video.fileId) return;
 
-// Start Google Drive embedded preview.
-const startPreview = () => {
-  if (previewActive || !video.fileId) return;
+            playerOpen = true;
 
-  previewActive = true;
+            thumbnail.style.display = 'none';
+            placeholder.style.display = 'none';
+            playButton.style.display = 'none';
+            closeButton.style.display = 'block';
 
-  thumbnail.style.display = 'none';
-  placeholder.style.display = 'none';
-  overlay.style.display = 'none';
+            preview.style.display = 'block';
 
-  preview.style.display = 'block';
+            // Google Drive embedded player stays in this card.
+            preview.src =
+              'https://drive.google.com/file/d/' +
+              encodeURIComponent(video.fileId) +
+              '/preview?autoplay=1';
+          }
 
-  preview.onload = () => {
-    if (!previewActive) return;
+          // Click the thumbnail or central play button.
+          playButton.addEventListener('click', openPlayer);
+          thumbnail.addEventListener('click', openPlayer);
+          placeholder.addEventListener('click', openPlayer);
 
-    previewTimer = setTimeout(() => {
-      stopPreview();
-    }, 8000);
-  };
+          closeButton.addEventListener('click', closePlayer);
 
-  preview.src =
-    'https://drive.google.com/file/d/' +
-    encodeURIComponent(video.fileId) +
-    '/preview?autoplay=1';
-};
-
-          // Desktop hover.
-          media.addEventListener('mouseenter', () => {
-            if (
-              window.matchMedia(
-                '(hover: hover) and (pointer: fine)'
-              ).matches
-            ) {
-              startPreview();
-            }
-          });
-
-          media.addEventListener('mouseleave', stopPreview);
-
-          // Mobile tap.
-          media.addEventListener('click', () => {
-            if (
-              window.matchMedia(
-                '(hover: none), (pointer: coarse)'
-              ).matches
-            ) {
-              if (previewActive) {
-                stopPreview();
-              } else {
-                startPreview();
-              }
-            }
-          });
-
-          // Keyboard accessibility.
+          // Keyboard support.
           media.addEventListener('keydown', event => {
             if (
               event.key === 'Enter' ||
@@ -498,10 +490,10 @@ const startPreview = () => {
             ) {
               event.preventDefault();
 
-              if (previewActive) {
-                stopPreview();
+              if (playerOpen) {
+                closePlayer();
               } else {
-                startPreview();
+                openPlayer();
               }
             }
           });
@@ -517,6 +509,9 @@ const startPreview = () => {
         'Unable to load videos. Please refresh the page.';
     }
   }
+
+  // Load gallery.
+  loadPublicVideos();
 
   // -----------------------------------------------------
   // CREATE VIDEO THUMBNAIL
@@ -570,7 +565,6 @@ const startPreview = () => {
 
         if (!context) {
           cleanup();
-
           reject(new Error('Could not create thumbnail.'));
           return;
         }
@@ -595,7 +589,6 @@ const startPreview = () => {
 
         } catch (error) {
           cleanup();
-
           reject(
             new Error('Could not encode the video thumbnail.')
           );
@@ -623,7 +616,6 @@ const startPreview = () => {
           );
 
           video.currentTime = 1;
-
         } else {
           capture();
         }
@@ -668,12 +660,8 @@ const startPreview = () => {
       };
 
       xhr.onload = () => {
-        if (
-          xhr.status === 200 ||
-          xhr.status === 201
-        ) {
+        if (xhr.status === 200 || xhr.status === 201) {
           resolve({ transferSent: true });
-
         } else {
           reject(
             new Error(
@@ -686,15 +674,13 @@ const startPreview = () => {
       xhr.onerror = () => {
         console.error('DRIVE UPLOAD ERROR:', {
           status: xhr.status,
-          response: xhr.responseText,
           readyState: xhr.readyState,
           allBytesSent
         });
 
-        // Apps Script independently verifies the uploaded file.
+        // Apps Script independently verifies the file.
         if (allBytesSent) {
           resolve({ transferSent: true });
-
         } else {
           reject(
             new Error(
@@ -773,7 +759,6 @@ const startPreview = () => {
 
         if (event.data.ok) {
           resolve(event.data);
-
         } else {
           reject(
             new Error(
