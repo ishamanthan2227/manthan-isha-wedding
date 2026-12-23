@@ -48,6 +48,53 @@
   const status = uploadSection.querySelector('#wedding-video-status');
   const progress = uploadSection.querySelector('#wedding-video-progress');
 
+  // Generate thumbnail for the already-uploaded Haldi video.
+  const thumbnailButton = document.createElement('button');
+  thumbnailButton.type = 'button';
+  thumbnailButton.className = 'gold-button';
+  thumbnailButton.textContent = 'GENERATE EXISTING HALDI THUMBNAIL';
+  thumbnailButton.style.marginTop = '12px';
+
+  uploadButton.insertAdjacentElement('afterend', thumbnailButton);
+
+  thumbnailButton.addEventListener('click', async () => {
+    const file = input.files && input.files[0];
+
+    if (!file) {
+      status.textContent = 'Please select the existing Haldi video.';
+      return;
+    }
+
+    if (file.name !== 'IMG_20230101_171338.mp4') {
+      status.textContent = 'Please select IMG_20230101_171338.mp4.';
+      return;
+    }
+
+    thumbnailButton.disabled = true;
+    status.textContent = 'Generating thumbnail…';
+
+    try {
+      const thumbnailBase64 = await createVideoThumbnail(file);
+
+      await post({
+        action: 'videoThumbnail',
+        fileId: '1g5lxdSJysIE8rqfChkP-p7IfixmBVQgW',
+        eventId: 'HALDI',
+        thumbnailBase64
+      });
+
+      status.textContent = 'Haldi thumbnail saved successfully! ❤️';
+
+      await loadPublicVideos();
+  
+    } catch (error) {
+      console.error('THUMBNAIL ERROR:', error);
+      status.textContent = 'Thumbnail failed: ' + error.message;
+
+    } finally {
+      thumbnailButton.disabled = false;
+    }
+  });
   // -----------------------------------------------------
   // PUBLIC VIDEO GALLERY
   // -----------------------------------------------------
