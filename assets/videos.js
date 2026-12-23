@@ -342,22 +342,20 @@
             placeholder.style.display = 'flex';
           });
 
-          // Inline preview video.
-          const preview = document.createElement('video');
+         // Google Drive embedded preview player.
+        const preview = document.createElement('iframe');
 
-          preview.muted = true;
-          preview.defaultMuted = true;
-          preview.playsInline = true;
-          preview.preload = 'none';
-          preview.controls = false;
-          preview.disablePictureInPicture = true;
+        preview.title = 'Wedding video preview';
+        preview.allow = 'autoplay; fullscreen';
+        preview.allowFullscreen = true;
+        preview.frameBorder = '0';
 
-          preview.style.position = 'absolute';
-          preview.style.inset = '0';
-          preview.style.width = '100%';
-          preview.style.height = '100%';
-          preview.style.objectFit = 'cover';
-          preview.style.display = 'none';
+        preview.style.position = 'absolute';
+        preview.style.inset = '0';
+        preview.style.width = '100%';
+        preview.style.height = '100%';
+        preview.style.border = '0';
+        preview.style.display = 'none';
 
           // Hover instruction.
           const overlay = document.createElement('div');
@@ -413,89 +411,56 @@
           card.append(media, details);
           grid.appendChild(card);
 
-          let previewActive = false;
-          let previewTimer = null;
+       let previewActive = false;
+let previewTimer = null;
 
-          // Stop preview and restore thumbnail.
-          const stopPreview = () => {
-            if (!previewActive) return;
+// Stop preview and restore thumbnail.
+const stopPreview = () => {
+  if (!previewActive) return;
 
-            previewActive = false;
+  previewActive = false;
 
-            clearTimeout(previewTimer);
-            previewTimer = null;
+  clearTimeout(previewTimer);
+  previewTimer = null;
 
-            preview.pause();
-            preview.removeAttribute('src');
-            preview.load();
+  preview.onload = null;
+  preview.removeAttribute('src');
+  preview.style.display = 'none';
 
-            preview.style.display = 'none';
+  thumbnail.style.display =
+    video.thumbnailUrl ? 'block' : 'none';
 
-            thumbnail.style.display =
-              video.thumbnailUrl ? 'block' : 'none';
+  placeholder.style.display =
+    video.thumbnailUrl ? 'none' : 'flex';
 
-            placeholder.style.display =
-              video.thumbnailUrl ? 'none' : 'flex';
+  overlay.style.display = 'block';
+};
 
-            overlay.style.display = 'block';
-          };
+// Start Google Drive embedded preview.
+const startPreview = () => {
+  if (previewActive || !video.fileId) return;
 
-          // Start muted inline preview.
-          const startPreview = () => {
-            if (previewActive || !video.fileId) return;
+  previewActive = true;
 
-            previewActive = true;
-            overlay.style.display = 'none';
+  thumbnail.style.display = 'none';
+  placeholder.style.display = 'none';
+  overlay.style.display = 'none';
 
-            preview.src =
-              `https://drive.google.com/uc?export=download&id=${encodeURIComponent(video.fileId)}`;
+  preview.style.display = 'block';
 
-            preview.load();
+  preview.onload = () => {
+    if (!previewActive) return;
 
-            const playRequest = preview.play();
+    previewTimer = setTimeout(() => {
+      stopPreview();
+    }, 8000);
+  };
 
-            if (
-              playRequest &&
-              typeof playRequest.catch === 'function'
-            ) {
-              playRequest.catch(error => {
-                console.warn(
-                  'Inline video preview could not start:',
-                  error
-                );
-
-                stopPreview();
-              });
-            }
-          };
-
-          preview.addEventListener('playing', () => {
-            if (!previewActive) return;
-
-            thumbnail.style.display = 'none';
-            placeholder.style.display = 'none';
-            preview.style.display = 'block';
-
-            // Stop after 8 seconds of actual playback.
-            if (previewTimer === null) {
-              previewTimer = setTimeout(
-                stopPreview,
-                PREVIEW_SECONDS * 1000
-              );
-            }
-          });
-
-          preview.addEventListener('error', () => {
-            if (previewActive) {
-              console.warn(
-                'Google Drive could not stream this video inline.'
-              );
-
-              stopPreview();
-            }
-          });
-
-          preview.addEventListener('ended', stopPreview);
+  preview.src =
+    'https://drive.google.com/file/d/' +
+    encodeURIComponent(video.fileId) +
+    '/preview?autoplay=1';
+};
 
           // Desktop hover.
           media.addEventListener('mouseenter', () => {
