@@ -27,3 +27,100 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:18px;pa
 @media(max-width:420px){.hero h1{font-size:62px}.hero .script{font-size:23px}.hero .date{letter-spacing:2px}.countdown{gap:7px;padding:10px 9px}.countdown div{min-width:35px}.hero-flowers{opacity:.6}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}.hero-lantern{animation:none}}
 @media(max-width:700px){body:before{background-position:center top;background-attachment:scroll}.section-pad:before{background:linear-gradient(180deg,rgba(37,15,18,.68),rgba(43,19,22,.62) 50%,rgba(35,14,17,.7))}}
+
+/* =========================================
+   ROYAL HOMEPAGE — CONTINUOUS BACKGROUND
+   ========================================= */
+
+/* Smooth movement between homepage sections */
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 82px;
+}
+
+/* One continuous royal wedding image */
+body {
+  background: #21110f;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background-image: url("wedding-hero.webp");
+  background-size: cover;
+  background-position: center 35%;
+  background-repeat: no-repeat;
+  transform: translateZ(0);
+}
+
+/* Consistent warm overlay across the entire page */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(35, 13, 16, 0.30),
+      rgba(35, 13, 16, 0.48) 50%,
+      rgba(25, 10, 12, 0.62)
+    );
+}
+
+/* Remove the artificial arch competing with the artwork */
+.hero-arch {
+  display: none;
+}
+
+/* Keep the opening section transparent */
+.hero {
+  background: transparent;
+}
+
+/* Make all content sections blend into the same background */
+.section-pad {
+  background: transparent !important;
+}
+
+.section-pad::before,
+.celebrations::before,
+.rsvp::before,
+.memories::before {
+  background: linear-gradient(
+    180deg,
+    rgba(38, 15, 18, 0.38),
+    rgba(38, 15, 18, 0.44)
+  );
+}
+
+/* Smooth transition into footer */
+footer {
+  background: linear-gradient(
+    180deg,
+    rgba(28, 12, 14, 0.65),
+    rgba(22, 11, 11, 0.94)
+  );
+}
+
+/* Mobile background positioning */
+@media (max-width: 700px) {
+  body::before {
+    background-position: center center;
+  }
+
+  .section-pad::before {
+    background: rgba(35, 14, 17, 0.52);
+  }
+}
+
+/* Respect visitors who prefer reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
