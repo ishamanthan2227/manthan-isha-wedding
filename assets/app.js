@@ -26,11 +26,13 @@ function sceneFor(id) {
   return scenes[String(id || '').toUpperCase()] || '<div class="event-scene scene-default">✧</div>';
 }
 
+
 function renderEvent(event, index, personal) {
   const id = String(event.event_id || '').toUpperCase();
   const title = safe(event.event_name || id);
   const date = safe(event.event_date || 'A celebration with our families.');
   const time = event.event_time ? ' · ' + safe(event.event_time) : '';
+
   const venue = event.venue
     ? '<p class="event-venue">' + safe(event.venue) + '</p>'
     : '';
@@ -46,15 +48,32 @@ function renderEvent(event, index, personal) {
     WEDDING: 'The beginning of our forever together.'
   };
 
+  const images = {
+    GANESH_STHAPANA: 'ganesh-sthapana.png',
+    HALDI: 'haldi.png',
+    MANDAP_MUHURAT: 'mandap-muhurat.png',
+    GARBA: 'raas-garba.png',
+    GRAH_SHANTI: 'grah-shanti.png',
+    SWA_RUCHI_BHOJAN: 'swa-ruchi-bhojan.png',
+    BARAAT: 'jaan-prasthan.png',
+    WEDDING: 'hasta-melap.png'
+  };
+
   const description = descriptions[id] || '';
+  const image = images[id]
+    ? '<div class="event-art"><img src="assets/events/' +
+      images[id] + '" alt="' + title + '" loading="lazy"></div>'
+    : '';
 
   return '<article class="event-card reveal-on-scroll is-visible">' +
+    image +
     '<h3>' + title + '</h3>' +
     '<p class="event-description">' + description + '</p>' +
     '<p>' + date + time + '</p>' +
     venue +
     '</article>';
 }
+
 
 async function loadPersonalInvitation() {
   if (!inviteCode) return;
