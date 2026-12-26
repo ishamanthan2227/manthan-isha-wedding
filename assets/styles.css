@@ -1002,3 +1002,6 @@ footer p,
     );
   }
 }
+.hero-title-space {
+  height: 2.5rem;
+}
