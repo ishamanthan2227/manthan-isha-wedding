@@ -49,6 +49,7 @@ async function loadPersonalInvitation() {
     if (greeting) {
       greeting.hidden = false;
       greeting.textContent = 'A warm welcome to the ' + family + ' family — we are delighted to celebrate with you.';
+      greeting.classList.add('personal-greeting');
     }
     const welcome = $('guest-welcome');
     if (welcome) welcome.textContent = 'Dear ' + family + ' Family, you are warmly invited';
