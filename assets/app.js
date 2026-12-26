@@ -25,16 +25,37 @@ function sceneFor(id) {
   };
   return scenes[String(id || '').toUpperCase()] || '<div class="event-scene scene-default">✧</div>';
 }
+
 function renderEvent(event, index, personal) {
   const id = String(event.event_id || '').toUpperCase();
   const title = safe(event.event_name || id);
   const date = safe(event.event_date || 'A celebration with our families.');
   const time = event.event_time ? ' · ' + safe(event.event_time) : '';
-  const venue = event.venue ? '<p class="event-venue">' + safe(event.venue) + '</p>' : '';
-  return '<article class="event-card reveal-on-scroll is-visible">' + sceneFor(id) +
-    '<span>' + String(index + 1).padStart(2,'0') + ' / ' + (personal ? 'YOUR INVITATION' : 'CELEBRATION') +
-    '</span><h3>' + title + '</h3><p>' + date + time + '</p>' + venue + '</article>';
+  const venue = event.venue
+    ? '<p class="event-venue">' + safe(event.venue) + '</p>'
+    : '';
+
+  const descriptions = {
+    GANESH_STHAPANA: 'Beginning our celebrations with blessings.',
+    HALDI: 'A little sunshine, a little laughter.',
+    MANDAP_MUHURAT: 'Preparing the sacred space for our union.',
+    GARBA: 'Music, lights and dancing hearts.',
+    GRAH_SHANTI: 'Seeking blessings for our new beginning.',
+    SWA_RUCHI_BHOJAN: 'A meal shared with family and loved ones.',
+    BARAAT: 'Let the wedding procession begin.',
+    WEDDING: 'The beginning of our forever together.'
+  };
+
+  const description = descriptions[id] || '';
+
+  return '<article class="event-card reveal-on-scroll is-visible">' +
+    '<h3>' + title + '</h3>' +
+    '<p class="event-description">' + description + '</p>' +
+    '<p>' + date + time + '</p>' +
+    venue +
+    '</article>';
 }
+
 async function loadPersonalInvitation() {
   if (!inviteCode) return;
   document.body.classList.add('guest-view');
