@@ -726,12 +726,16 @@ footer p,
 }
 
 .hero-greeting {
-  position: relative;
+  position: absolute;
   z-index: 5;
-  margin: 12px auto 0;
-  max-width: 620px;
+  top: 88px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(100% - 40px), 620px);
+  margin: 0;
   color: #fff0cf;
   font: italic 19px var(--serif);
+  text-align: center;
   background: #401821bb;
   padding: 10px 16px;
   border: 1px solid #d8b777;
