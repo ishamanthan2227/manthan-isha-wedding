@@ -21,52 +21,38 @@ html {
 }
 
 
+
 body {
   margin: 0;
-  background:
-    /* Scattered red petals */
-    radial-gradient(ellipse 5px 10px at 35px 45px, #b94b50 0 45%, transparent 75%),
-    radial-gradient(ellipse 4px 9px at 175px 125px, #8e3039 0 45%, transparent 75%),
-    radial-gradient(ellipse 5px 9px at 245px 285px, #c76b68 0 45%, transparent 75%),
-
-    /* Cream and ivory petals */
-    radial-gradient(ellipse 5px 10px at 105px 185px, #f0dfc3 0 45%, transparent 75%),
-    radial-gradient(ellipse 4px 8px at 225px 65px, #fff0d9 0 45%, transparent 75%),
-    radial-gradient(ellipse 5px 9px at 65px 315px, #e8d4b8 0 45%, transparent 75%),
-
-    /* Soft white petals */
-    radial-gradient(ellipse 4px 9px at 145px 275px, #fffaf0 0 45%, transparent 75%),
-    radial-gradient(ellipse 5px 8px at 275px 175px, #f8eee5 0 45%, transparent 75%),
-
-    /* Existing royal background */
-    radial-gradient(ellipse at 50% 0%, #63343a 0%, transparent 48%),
-    linear-gradient(180deg, #32191d 0%, #241316 48%, #1d1012 100%);
-
-  background-size:
-    310px 370px,
-    310px 370px,
-    310px 370px,
-    310px 370px,
-    310px 370px,
-    310px 370px,
-    310px 370px,
-    310px 370px,
-    auto,
-    auto;
-
-  background-position:
-    0 0, 0 0, 0 0,
-    0 0, 0 0, 0 0,
-    0 0, 0 0,
-    center top, center;
-
-  background-attachment: scroll;
+  background: #21110f;
   color: var(--ivory);
   font-family: var(--sans);
   line-height: 1.65;
   position: relative;
   isolation: isolate;
 }
+
+/* FIXED WEDDING BACKGROUND */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+
+  background-image:
+    linear-gradient(
+      180deg,
+      rgba(33, 17, 15, 0.28),
+      rgba(33, 17, 15, 0.48)
+    ),
+    url("../assets/hero-image.png");
+
+  background-position: center center;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
 
 a {
   color: inherit;
