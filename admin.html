@@ -92,8 +92,17 @@
           <div id="rsvpTable" class="admin-muted">No data loaded.</div>
         </section>
         <section class="admin-section">
-          <h3>Photo Uploads</h3>
-          <div id="uploadTable" class="admin-muted">No data loaded.</div>
+          <h3>Media Management</h3>
+          <p class="admin-muted">
+            Manage wedding photos and videos. Public media appears in the wedding gallery.
+            Hidden media is accessible only to the hosts.
+          </p>
+
+          <h4 style="color:#e8d3a9;margin-top:24px">PUBLIC MEDIA</h4>
+          <div id="publicMedia" class="admin-muted">No data loaded.</div>
+
+          <h4 style="color:#e8d3a9;margin-top:30px">HIDDEN MEDIA</h4>
+          <div id="hiddenMedia" class="admin-muted">No hidden media.</div>
         </section>
         <section class="admin-section">
           <h3>Announcements</h3>
@@ -345,7 +354,164 @@
       table.appendChild(body);
       target.replaceChildren(table);
     }
+function renderMediaManagement(uploads, videos) {
+  const allMedia = [
+    ...(uploads || []).map(item => ({ ...item, mediaType: 'photo' })),
+    ...(videos || []).map(item => ({ ...item, mediaType: 'video' }))
+  ];
 
+  const publicMedia = allMedia.filter(item =>
+    String(item.visibility || 'PUBLIC').toUpperCase() !== 'HIDDEN'
+  );
+
+  const hiddenMedia = allMedia.filter(item =>
+    String(item.visibility || '').toUpperCase() === 'HIDDEN'
+  );
+
+  function renderList(targetId, items, isHidden) {
+    const target = $(targetId);
+    target.replaceChildren();
+
+    if (!items.length) {
+      target.textContent = isHidden
+        ? 'No hidden media.'
+        : 'No public media uploaded yet.';
+      return;
+    }
+
+    const table = document.createElement('table');
+    table.className = 'admin-table';
+
+    const headers = [
+      'Function', 'Type', 'File', 'Size (bytes)',
+      'Uploaded', 'Preview', 'Actions'
+    ];
+
+    const thead = document.createElement('thead');
+    const headerRow = document.createElement('tr');
+
+    headers.forEach(label => {
+      const th = document.createElement('th');
+      th.textContent = label;
+      headerRow.appendChild(th);
+    });
+
+    thead.appendChild(headerRow);
+    table.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+
+    items.slice().reverse().forEach(item => {
+      const fileId = String(item.file_id || '');
+      if (!fileId) return;
+
+      const tr = document.createElement('tr');
+
+      [
+        item.event_name,
+        item.mediaType.toUpperCase(),
+        item.file_name,
+        item.file_size,
+        item.timestamp
+      ].forEach(value => {
+        const td = document.createElement('td');
+        td.textContent = value == null ? '' : String(value);
+        tr.appendChild(td);
+      });
+
+      const previewCell = document.createElement('td');
+      const preview = document.createElement('a');
+      preview.href = 'https://drive.google.com/file/d/' +
+        encodeURIComponent(fileId) + '/view';
+      preview.target = '_blank';
+      preview.rel = 'noopener';
+      preview.textContent = 'OPEN';
+      previewCell.appendChild(preview);
+      tr.appendChild(previewCell);
+
+      const actionCell = document.createElement('td');
+      const actions = document.createElement('div');
+      actions.className = 'row-actions';
+
+      const download = document.createElement('a');
+      download.className = 'outline-button';
+      download.href = 'https://drive.google.com/uc?export=download&id=' +
+        encodeURIComponent(fileId);
+      download.target = '_blank';
+      download.rel = 'noopener';
+      download.textContent = 'DOWNLOAD';
+
+      const visibilityButton = document.createElement('button');
+      visibilityButton.type = 'button';
+      visibilityButton.className = 'outline-button';
+      visibilityButton.textContent = isHidden ? 'SHOW' : 'HIDE';
+
+      visibilityButton.addEventListener('click', () => {
+        visibilityButton.disabled = true;
+        visibilityButton.textContent = 'PLEASE WAIT…';
+
+        postPayload({
+          action: 'adminSetMediaVisibility',
+          token: sessionStorage.getItem('manthanIshaAdminToken'),
+          mediaType: item.mediaType,
+          fileId: fileId,
+          visibility: isHidden ? 'PUBLIC' : 'HIDDEN'
+        }, result => {
+          if (!result || !result.ok) {
+            window.alert((result && result.error) || 'Could not update media visibility.');
+            visibilityButton.disabled = false;
+            visibilityButton.textContent = isHidden ? 'SHOW' : 'HIDE';
+            return;
+          }
+
+          loadDashboard();
+        });
+      });
+
+      const deleteButton = document.createElement('button');
+      deleteButton.type = 'button';
+      deleteButton.className = 'danger-button';
+      deleteButton.textContent = 'DELETE';
+
+      deleteButton.addEventListener('click', () => {
+        if (!window.confirm(
+          'Permanently delete "' + (item.file_name || 'this file') +
+          '"? The original file will be moved to Google Drive bin and its record removed. This cannot be undone.'
+        )) return;
+
+        deleteButton.disabled = true;
+        deleteButton.textContent = 'DELETING…';
+
+        postPayload({
+          action: 'adminDeleteMedia',
+          token: sessionStorage.getItem('manthanIshaAdminToken'),
+          mediaType: item.mediaType,
+          fileId: fileId
+        }, result => {
+          if (!result || !result.ok) {
+            window.alert((result && result.error) || 'Could not delete media.');
+            deleteButton.disabled = false;
+            deleteButton.textContent = 'DELETE';
+            return;
+          }
+
+          loadDashboard();
+        });
+      });
+
+      actions.append(download, visibilityButton, deleteButton);
+      actionCell.appendChild(actions);
+      tr.appendChild(actionCell);
+      tbody.appendChild(tr);
+    });
+
+    table.appendChild(tbody);
+    target.appendChild(table);
+  }
+
+  renderList('publicMedia', publicMedia, false);
+  renderList('hiddenMedia', hiddenMedia, true);
+}
     function loadDashboard() {
       const token = sessionStorage.getItem('manthanIshaAdminToken');
       if (!token) {
@@ -373,7 +539,7 @@
         renderGuestTable(data.guests);
         renderTable('eventTable',data.events.map(e=>({...e,event_date:formatDate(e.event_date),active:String(e.active).toLowerCase()==='true'?'Yes':'No'})),[['Function','event_name'],['Date','event_date'],['Time','event_time'],['Venue','venue'],['Active','active']]);
         renderRsvpTable(data.guests, data.events, data.rsvps, data.guestEvents);
-        renderTable('uploadTable',data.uploads.slice().reverse().slice(0,30),[['Function','event_name'],['File','file_name'],['Size (bytes)','file_size'],['Uploaded','timestamp']]);
+        renderMediaManagement(data.uploads, data.videoUploads);
         renderTable('announcementTable',data.announcements.slice().reverse().slice(0,30),[['Function','event_name'],['Status','status'],['Message','message'],['Updated','updated_at']]);
         $('dashStatus').textContent='Dashboard connected. Data loaded from your wedding spreadsheet.';
       });
