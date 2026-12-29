@@ -14,6 +14,200 @@
   let weddingEvents = [];
   let publicPhotos = [];
   let publicVideos = [];
+  
+  // -----------------------------------------------------
+  // PHOTO SELECTION AND PREVIEW
+  // -----------------------------------------------------
+  let selectedPhotos = [];
+  const previewObjectUrls = new Map();
+
+  function getPreviewObjectUrl(file) {
+    if (!previewObjectUrls.has(file)) {
+      previewObjectUrls.set(file, URL.createObjectURL(file));
+    }
+
+    return previewObjectUrls.get(file);
+  }
+  
+  function releasePreviewObjectUrl(file) {
+    const url = previewObjectUrls.get(file);
+
+    if (url) {
+      URL.revokeObjectURL(url);
+      previewObjectUrls.delete(file);
+    }
+  }
+
+  const previewPanel = document.createElement('div');
+  previewPanel.id = 'photo-preview-panel';
+  previewPanel.style.display = 'none';
+  previewPanel.style.margin = '20px 0';
+  previewPanel.style.padding = '16px';
+  previewPanel.style.border = '1px solid rgba(200,163,106,.35)';
+  previewPanel.style.borderRadius = '12px';
+  previewPanel.style.background = 'rgba(33,17,15,.65)';
+
+  const previewHeading = document.createElement('h4');
+  previewHeading.textContent = 'Selected photographs (0)';
+  previewHeading.style.margin = '0 0 14px';
+
+  const previewGrid = document.createElement('div');
+  previewGrid.style.display = 'grid';
+  previewGrid.style.gridTemplateColumns =
+    'repeat(auto-fill, minmax(110px, 1fr))';
+  previewGrid.style.gap = '10px';
+
+  const previewActions = document.createElement('div');
+  previewActions.style.display = 'flex';
+  previewActions.style.flexWrap = 'wrap';
+  previewActions.style.gap = '10px';
+  previewActions.style.marginTop = '16px';
+
+  const clearPhotosButton = document.createElement('button');
+  clearPhotosButton.type = 'button';
+  clearPhotosButton.textContent = 'CLEAR ALL';
+  clearPhotosButton.className = 'gold-button';
+
+  const confirmPhotosButton = document.createElement('button');
+  confirmPhotosButton.type = 'button';
+  confirmPhotosButton.textContent = 'CONFIRM UPLOAD';
+  confirmPhotosButton.className = 'gold-button';
+
+  previewActions.append(clearPhotosButton, confirmPhotosButton);
+  previewPanel.append(previewHeading, previewGrid, previewActions);
+
+  if (input) {
+    input.addEventListener('change', () => {
+      selectedPhotos = [
+        ...selectedPhotos,
+        ...[...(input.files || [])]
+      ];
+
+      input.value = '';
+      renderPhotoPreviews();
+    });
+
+    const inputLabel = input.closest('label');
+
+    if (inputLabel) {
+      inputLabel.insertAdjacentElement('afterend', previewPanel);
+    }
+  }
+
+  function renderPhotoPreviews() {
+    previewGrid.replaceChildren();
+
+    previewHeading.textContent =
+      `Selected photographs (${selectedPhotos.length})`;
+
+    previewPanel.style.display =
+      selectedPhotos.length ? 'block' : 'none';
+
+    selectedPhotos.forEach((file, index) => {
+      const card = document.createElement('div');
+      card.style.position = 'relative';
+      card.style.minWidth = '0';
+
+      const image = document.createElement('img');
+      const imageUrl = getPreviewObjectUrl(file);
+
+      image.src = imageUrl;
+      image.alt = file.name;
+      image.title = file.name;
+      image.style.width = '100%';
+      image.style.aspectRatio = '1';
+      image.style.objectFit = 'cover';
+      image.style.borderRadius = '8px';
+      image.style.cursor = 'pointer';
+
+      image.addEventListener('click', () => {
+        openSelectedPhoto(imageUrl, file.name);
+      });
+
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = '×';
+      remove.disabled = confirmPhotosButton.disabled;
+      remove.setAttribute('aria-label', 'Remove ' + file.name);
+      remove.style.position = 'absolute';
+      remove.style.top = '5px';
+      remove.style.right = '5px';
+      remove.style.width = '28px';
+      remove.style.height = '28px';
+      remove.style.border = '0';
+      remove.style.borderRadius = '50%';
+      remove.style.background = '#e8d3a9';
+      remove.style.color = '#21110f';
+      remove.style.fontSize = '20px';
+      remove.style.cursor = 'pointer';
+
+      remove.addEventListener('click', () => {
+        releasePreviewObjectUrl(file);
+        selectedPhotos.splice(index, 1);
+        renderPhotoPreviews();
+      });
+
+      const name = document.createElement('p');
+      name.textContent = file.name;
+      name.style.fontSize = '11px';
+      name.style.overflowWrap = 'anywhere';
+      name.style.margin = '5px 0';
+
+      card.append(image, remove, name);
+      previewGrid.appendChild(card);
+    });
+  }
+
+  function openSelectedPhoto(src, name) {
+    const overlay = document.createElement('div');
+
+    overlay.style.position = 'fixed';
+    overlay.style.inset = '0';
+    overlay.style.zIndex = '100000';
+    overlay.style.display = 'flex';
+    overlay.style.alignItems = 'center';
+    overlay.style.justifyContent = 'center';
+    overlay.style.padding = '20px';
+    overlay.style.background = 'rgba(0,0,0,.94)';
+
+    const image = document.createElement('img');
+    image.src = src;
+    image.alt = name;
+    image.style.maxWidth = '100%';
+    image.style.maxHeight = '90vh';
+    image.style.objectFit = 'contain';
+
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.textContent = '×';
+    close.style.position = 'absolute';
+    close.style.top = '15px';
+    close.style.right = '20px';
+    close.style.width = '45px';
+    close.style.height = '45px';
+    close.style.border = '0';
+    close.style.borderRadius = '50%';
+    close.style.background = '#e8d3a9';
+    close.style.color = '#21110f';
+    close.style.fontSize = '30px';
+
+    close.addEventListener('click', () => overlay.remove());
+
+    overlay.addEventListener('click', event => {
+      if (event.target === overlay) overlay.remove();
+    });
+
+    overlay.append(image, close);
+    document.body.appendChild(overlay);
+  }
+
+  clearPhotosButton.addEventListener('click', () => {
+    selectedPhotos.forEach(releasePreviewObjectUrl);
+    selectedPhotos = [];
+    renderPhotoPreviews();
+    if (status) status.textContent = 'Selection cleared.';
+  });
+
 
   // -----------------------------------------------------
   // SHARED EVENT SELECTOR FOR PHOTO AND VIDEO UPLOADS
@@ -370,7 +564,6 @@
     const image = document.createElement('img');
 
     image.src =
-      photo.drive_url ||
       'https://drive.google.com/thumbnail?id=' +
       encodeURIComponent(photo.file_id) +
       '&sz=w1000';
@@ -422,7 +615,6 @@
     const image = document.createElement('img');
 
     image.src =
-      photo.drive_url ||
       'https://drive.google.com/thumbnail?id=' +
       encodeURIComponent(photo.file_id) +
       '&sz=w2000';
@@ -451,18 +643,23 @@
     close.style.fontSize = '30px';
     close.style.cursor = 'pointer';
 
-    const closeViewer = () => overlay.remove();
-
-    close.addEventListener('click', closeViewer);
+    close.addEventListener('click', closeViewerAndCleanup);
 
     overlay.addEventListener('click', event => {
-      if (event.target === overlay) closeViewer();
+      if (event.target === overlay) {
+        closeViewerAndCleanup();
+      }
     });
 
     const keyboardHandler = event => {
       if (event.key === 'Escape') {
-        closeViewer();
+        closeViewerAndCleanup();
       }
+    };
+
+    const closeViewerAndCleanup = () => {
+      document.removeEventListener('keydown', keyboardHandler);
+      overlay.remove();
     };
 
     overlay.append(image, close);
@@ -609,13 +806,16 @@
     return card;
   }
 
+ 
   // -----------------------------------------------------
-  // PHOTO UPLOAD - EXISTING APPS SCRIPT PROCESS
+  // PHOTO UPLOAD - CONFIRMATION AND EXISTING APPS SCRIPT
   // -----------------------------------------------------
-  uploadButton?.addEventListener('click', async () => {
-    const files = [...(input?.files || [])];
+  if (uploadButton) {
+    uploadButton.style.display = 'none';
+  }
 
-    if (!files.length) {
+  confirmPhotosButton.addEventListener('click', async () => {
+    if (!selectedPhotos.length) {
       status.textContent = 'Choose at least one photo first.';
       return;
     }
@@ -626,29 +826,46 @@
     }
 
     if (!apiUrl) {
-      status.textContent =
-        'Photo service is not connected yet. Please try again later.';
+      status.textContent = 'Photo service is not connected yet.';
       return;
     }
 
+    const total = selectedPhotos.length;
     const eventId = eventSelect.value;
-
-    uploadButton.disabled = true;
 
     let uploaded = 0;
     let failed = 0;
 
-    try {
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
+    confirmPhotosButton.disabled = true;
+    clearPhotosButton.disabled = true;
+    input.disabled = true;
+    eventSelect.disabled = true;
+    
+    renderPhotoPreviews();
 
-        if (!file.type.startsWith('image/')) {
+    try {
+      while (selectedPhotos.length) {
+        const file = selectedPhotos[0];
+
+        const allowedImageTypes = [
+          'image/jpeg',
+          'image/png',
+          'image/webp',
+          'image/heic',
+          'image/heif',
+          'image/gif'
+        ];
+
+        if (!allowedImageTypes.includes(file.type.toLowerCase())) {
           failed++;
+          releasePreviewObjectUrl(file);
+          selectedPhotos.shift();
+          renderPhotoPreviews();
           continue;
         }
 
         status.textContent =
-          `Preparing ${i + 1} of ${files.length}: ${file.name}`;
+          `Preparing ${uploaded + failed + 1} of ${total}: ${file.name}`;
 
         const base64 = await new Promise((resolve, reject) => {
           const reader = new FileReader();
@@ -671,29 +888,34 @@
         });
 
         uploaded++;
+        releasePreviewObjectUrl(file);
+        selectedPhotos.shift();
+        renderPhotoPreviews();
 
         status.textContent =
-          `Uploaded ${uploaded} of ${files.length} photos.`;
+          `Uploaded ${uploaded} of ${total} photos.`;
       }
-
-      input.value = '';
 
       if (failed) {
         status.textContent =
-          `${uploaded} uploaded successfully. ${failed} skipped.`;
+          `${uploaded} uploaded successfully. ${failed} invalid files skipped.`;
       } else {
         status.textContent =
-          'Your photos have been uploaded. Thank you! ❤️';
+          `All ${uploaded} photos uploaded successfully. Thank you! ❤️`;
       }
 
       await loadWeddingGallery();
 
     } catch (error) {
       status.textContent =
-        `Upload stopped: ${error.message}. ${uploaded} uploaded successfully.`;
+        `Upload stopped: ${error.message}. ${uploaded} uploaded; remaining photos are still selected.`;
 
     } finally {
-      uploadButton.disabled = false;
+      confirmPhotosButton.disabled = false;
+      clearPhotosButton.disabled = false;
+      input.disabled = false;
+      eventSelect.disabled = false;
+      renderPhotoPreviews();
     }
   });
 
@@ -748,6 +970,8 @@
       };
 
       const handler = event => {
+        if (event.source !== frame.contentWindow) return;
+
         const response = event.data;
 
         if (
