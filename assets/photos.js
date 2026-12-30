@@ -1036,6 +1036,51 @@
   // -----------------------------------------------------
   // START GALLERY
   // -----------------------------------------------------
-  loadWeddingGallery();
+  async function loadWeddingGallery() {
+  gallery.textContent = 'Loading wedding memories…';
 
+  try {
+    const [photoResult, videoResult] = await Promise.allSettled([
+      loadPublicData(),
+      loadPublicVideos()
+    ]);
+
+    // Photo and event data are essential.
+    if (photoResult.status === 'rejected') {
+      throw photoResult.reason;
+    }
+
+    const data = photoResult.value;
+
+    weddingEvents = Array.isArray(data.events)
+      ? data.events
+      : [];
+
+    publicPhotos = Array.isArray(data.photos)
+      ? data.photos
+      : [];
+
+    // Videos are optional; their failure must not block photos.
+    if (videoResult.status === 'fulfilled') {
+      publicVideos = videoResult.value;
+    } else {
+      publicVideos = [];
+      console.error(
+        'WEDDING VIDEO LOADING ERROR:',
+        videoResult.reason
+      );
+    }
+
+    populateEventSelector();
+    renderEventNavigation();
+    renderGallery();
+
+  } catch (error) {
+    console.error('WEDDING GALLERY ERROR:', error);
+
+    gallery.textContent =
+      'Unable to load wedding memories. Please refresh the page.';
+  }
+}
+window.loadWeddingGallery = loadWeddingGallery;
 })();
