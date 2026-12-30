@@ -161,7 +161,8 @@
         await post({
           action: 'videoThumbnail',
           fileId: completion.fileId,
-          eventId,
+          eventId,  
+          thumbnailKey: completion.thumbnailKey,
           thumbnailBase64
         });
 
