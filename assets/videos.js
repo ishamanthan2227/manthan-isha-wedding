@@ -64,14 +64,13 @@
   function getSelectedEventId() {
     const selector = document.getElementById('upload-event');
 
-    if (selector && selector.value) {
-      return selector.value;
+    if (selector) {
+      return selector.value || '';
     }
 
     return new URLSearchParams(location.search)
-      .get('event') || 'WEDDING';
+      .get('event') || '';
   }
-
   // -----------------------------------------------------
   // VIDEO UPLOAD
   // -----------------------------------------------------
@@ -99,6 +98,12 @@
     }
 
     const eventId = getSelectedEventId();
+
+    if (!eventId) {
+      status.textContent =
+        'Wedding functions are still loading. Please wait and try again.';
+      return;
+    }
 
     uploadButton.disabled = true;
     progress.style.display = 'block';
@@ -408,6 +413,8 @@
       }, 60000);
 
       const handler = event => {
+        if (event.source !== frame.contentWindow) return;
+
         const allowedOrigin =
           event.origin === 'https://script.google.com' ||
           event.origin.endsWith('.googleusercontent.com');
