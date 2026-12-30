@@ -131,6 +131,7 @@
       const cleanup = () => {
         clearTimeout(timeout);
         script.remove();
+
         try {
           delete window[callbackName];
         } catch (error) {
@@ -187,37 +188,10 @@
     });
   }
 
-  // Prefer syncing with the Photo Corner dropdown when available.
-  function syncFromPhotoSelector() {
-    const sourceSelector =
-      document.getElementById('upload-event');
-
-    if (
-      !sourceSelector ||
-      !sourceSelector.options ||
-      sourceSelector.options.length <= 1
-    ) {
-      return false;
-    }
-
-    const events = Array.from(sourceSelector.options)
-      .filter(option => option.value)
-      .map(option => ({
-        event_id: option.value,
-        event_name: option.textContent.trim()
-      }));
-
-    if (!events.length) return false;
-
-    populateVideoEvents(events);
-    return true;
-  }
-
-  // Try the Photo Corner dropdown first.
-  // If it is not ready, load functions from Apps Script.
+  // Load wedding functions once from the public Apps Script endpoint.
+  // Do not observe document.body here: changing this dropdown would
+  // retrigger a page-wide MutationObserver and could freeze the browser.
   async function initialiseVideoEvents() {
-    if (syncFromPhotoSelector()) return;
-
     try {
       await loadWeddingFunctions();
     } catch (error) {
@@ -229,21 +203,6 @@
   }
 
   initialiseVideoEvents();
-
-  // Keep the dropdown synchronised if Photo Corner loads later.
-  const eventObserver = new MutationObserver(() => {
-    if (
-      videoEventSelector.options.length <= 1 ||
-      !videoEventSelector.value
-    ) {
-      syncFromPhotoSelector();
-    }
-  });
-
-  eventObserver.observe(document.body, {
-    childList: true,
-    subtree: true
-  });
 
   // -----------------------------------------------------
   // SELECTED WEDDING FUNCTION
