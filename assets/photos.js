@@ -207,6 +207,30 @@
     renderPhotoPreviews();
     if (status) status.textContent = 'Selection cleared.';
   });
+    function getPhotoMimeType(file) {
+    const browserType = (file.type || '').toLowerCase();
+
+    if (browserType.startsWith('image/')) {
+      return browserType;
+    }
+
+    const extension = file.name
+      .split('.')
+      .pop()
+      .toLowerCase();
+
+    const extensionTypes = {
+      jpg: 'image/jpeg',
+      jpeg: 'image/jpeg',
+      png: 'image/png',
+      webp: 'image/webp',
+      heic: 'image/heic',
+      heif: 'image/heif',
+      gif: 'image/gif'
+    };
+
+    return extensionTypes[extension] || '';
+  }
 
 
   // -----------------------------------------------------
@@ -856,7 +880,9 @@
           'image/gif'
         ];
 
-        if (!allowedImageTypes.includes(file.type.toLowerCase())) {
+        const mimeType = getPhotoMimeType(file);
+
+        if (!allowedImageTypes.includes(mimeType)) {
           failed++;
           releasePreviewObjectUrl(file);
           selectedPhotos.shift();
@@ -883,7 +909,7 @@
           action: 'photo',
           eventId,
           fileName: file.name,
-          mimeType: file.type,
+          mimeType,
           base64
         });
 
