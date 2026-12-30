@@ -7,19 +7,32 @@
   // -----------------------------------------------------
   // VIDEO UPLOAD PANEL
   // -----------------------------------------------------
+
   const uploadSection = document.createElement('section');
   uploadSection.className = 'rsvp-panel';
   uploadSection.style.marginTop = '30px';
 
   uploadSection.innerHTML = `
     <h3>Share Your Videos</h3>
+
     <p class="body-copy">
       Upload your wedding videos. Maximum file size: 500 MB.
     </p>
 
     <label class="field">
+      Wedding Function
+      <select id="wedding-video-event">
+        <option value="">Loading wedding functions…</option>
+      </select>
+    </label>
+
+    <label class="field">
       Choose a video
-      <input id="wedding-video-file" type="file" accept="video/*">
+      <input
+        id="wedding-video-file"
+        type="file"
+        accept="video/*"
+      >
     </label>
 
     <button class="gold-button" id="wedding-video-upload">
@@ -28,10 +41,12 @@
 
     <p id="wedding-video-status" class="status"></p>
 
-    <progress id="wedding-video-progress"
-      value="0" max="100"
-      style="width:100%;display:none">
-    </progress>
+    <progress
+      id="wedding-video-progress"
+      value="0"
+      max="100"
+      style="width:100%;display:none"
+    ></progress>
 
     <p class="tiny">
       Please keep this page open until the upload finishes.
@@ -58,22 +73,190 @@
   const progress =
     uploadSection.querySelector('#wedding-video-progress');
 
+  const videoEventSelector =
+    uploadSection.querySelector('#wedding-video-event');
+
+  // -----------------------------------------------------
+  // WEDDING FUNCTION DROPDOWN
+  // -----------------------------------------------------
+
+  function populateVideoEvents(events) {
+    if (!Array.isArray(events) || !events.length) {
+      return;
+    }
+
+    const previousValue = videoEventSelector.value;
+
+    videoEventSelector.innerHTML =
+      '<option value="">Select wedding function</option>';
+
+    events.forEach(event => {
+      if (!event.event_id || !event.event_name) return;
+
+      const option = document.createElement('option');
+
+      option.value = event.event_id;
+      option.textContent = event.event_name;
+
+      videoEventSelector.appendChild(option);
+    });
+
+    if (
+      previousValue &&
+      Array.from(videoEventSelector.options).some(
+        option => option.value === previousValue
+      )
+    ) {
+      videoEventSelector.value = previousValue;
+    }
+  }
+
+  // Load functions directly from Apps Script.
+  function loadWeddingFunctions() {
+    return new Promise((resolve, reject) => {
+      if (!cfg.apiUrl) {
+        reject(new Error('Wedding API is not configured.'));
+        return;
+      }
+
+      const callbackName =
+        'weddingVideoEventsCallback_' +
+        Date.now() + '_' +
+        Math.floor(Math.random() * 100000);
+
+      const script = document.createElement('script');
+
+      let settled = false;
+
+      const cleanup = () => {
+        clearTimeout(timeout);
+        script.remove();
+        try {
+          delete window[callbackName];
+        } catch (error) {
+          window[callbackName] = undefined;
+        }
+      };
+
+      const finish = (callback, value) => {
+        if (settled) return;
+
+        settled = true;
+        cleanup();
+        callback(value);
+      };
+
+      const timeout = setTimeout(() => {
+        finish(
+          reject,
+          new Error('Could not load wedding functions.')
+        );
+      }, 20000);
+
+      window[callbackName] = data => {
+        if (!data || !Array.isArray(data.events)) {
+          finish(
+            reject,
+            new Error('Invalid wedding function data.')
+          );
+          return;
+        }
+
+        populateVideoEvents(data.events);
+        finish(resolve, data.events);
+      };
+
+      script.onerror = () => {
+        finish(
+          reject,
+          new Error('Unable to connect to wedding service.')
+        );
+      };
+
+      const separator =
+        cfg.apiUrl.includes('?') ? '&' : '?';
+
+      script.src =
+        cfg.apiUrl +
+        separator +
+        'action=public' +
+        '&callback=' + encodeURIComponent(callbackName) +
+        '&_=' + Date.now();
+
+      document.head.appendChild(script);
+    });
+  }
+
+  // Prefer syncing with the Photo Corner dropdown when available.
+  function syncFromPhotoSelector() {
+    const sourceSelector =
+      document.getElementById('upload-event');
+
+    if (
+      !sourceSelector ||
+      !sourceSelector.options ||
+      sourceSelector.options.length <= 1
+    ) {
+      return false;
+    }
+
+    const events = Array.from(sourceSelector.options)
+      .filter(option => option.value)
+      .map(option => ({
+        event_id: option.value,
+        event_name: option.textContent.trim()
+      }));
+
+    if (!events.length) return false;
+
+    populateVideoEvents(events);
+    return true;
+  }
+
+  // Try the Photo Corner dropdown first.
+  // If it is not ready, load functions from Apps Script.
+  async function initialiseVideoEvents() {
+    if (syncFromPhotoSelector()) return;
+
+    try {
+      await loadWeddingFunctions();
+    } catch (error) {
+      console.error('VIDEO EVENT LOADING ERROR:', error);
+
+      videoEventSelector.innerHTML =
+        '<option value="">Could not load functions — refresh page</option>';
+    }
+  }
+
+  initialiseVideoEvents();
+
+  // Keep the dropdown synchronised if Photo Corner loads later.
+  const eventObserver = new MutationObserver(() => {
+    if (
+      videoEventSelector.options.length <= 1 ||
+      !videoEventSelector.value
+    ) {
+      syncFromPhotoSelector();
+    }
+  });
+
+  eventObserver.observe(document.body, {
+    childList: true,
+    subtree: true
+  });
+
   // -----------------------------------------------------
   // SELECTED WEDDING FUNCTION
   // -----------------------------------------------------
+
   function getSelectedEventId() {
-    const selector = document.getElementById('upload-event');
-
-    if (selector) {
-      return selector.value || '';
-    }
-
-    return new URLSearchParams(location.search)
-      .get('event') || '';
+    return videoEventSelector.value || '';
   }
+
   // -----------------------------------------------------
   // VIDEO UPLOAD
   // -----------------------------------------------------
+
   uploadButton.addEventListener('click', async () => {
     const file = input.files && input.files[0];
 
@@ -101,17 +284,24 @@
 
     if (!eventId) {
       status.textContent =
-        'Wedding functions are still loading. Please wait and try again.';
+        'Please select the wedding function for this video.';
       return;
     }
+
+    const selectedEventName =
+      videoEventSelector.options[
+        videoEventSelector.selectedIndex
+      ].textContent;
 
     uploadButton.disabled = true;
     progress.style.display = 'block';
     progress.value = 0;
 
     try {
-      status.textContent = 'Preparing video upload…';
+      status.textContent =
+        `Preparing video for ${selectedEventName}…`;
 
+      // Start resumable upload session.
       const session = await post({
         action: 'videoUploadStart',
         eventId,
@@ -124,6 +314,7 @@
         throw new Error('Could not create an upload session.');
       }
 
+      // Upload video directly to Google Drive.
       status.textContent = 'Uploading video…';
 
       await uploadToDrive(
@@ -131,11 +322,14 @@
         file,
         percent => {
           progress.value = percent;
-          status.textContent = `Uploading video… ${percent}%`;
+          status.textContent =
+            `Uploading video… ${percent}%`;
         }
       );
 
-      status.textContent = 'Verifying video in Google Drive…';
+      // Register completed upload in Apps Script.
+      status.textContent =
+        'Verifying video in Google Drive…';
 
       const completion = await post({
         action: 'videoUploadComplete',
@@ -145,15 +339,17 @@
 
       if (!completion.fileId) {
         throw new Error(
-          'Video was registered, but the server did not return its file ID.'
+          'Video was transferred, but the server did not return its file ID.'
         );
       }
 
       progress.value = 100;
       input.value = '';
 
-      status.textContent = 'Video uploaded. Creating thumbnail…';
+      status.textContent =
+        'Video uploaded. Creating thumbnail…';
 
+      // Generate and upload thumbnail.
       try {
         const thumbnailBase64 =
           await createVideoThumbnail(file);
@@ -161,29 +357,37 @@
         await post({
           action: 'videoThumbnail',
           fileId: completion.fileId,
-          eventId,  
+          eventId,
           thumbnailKey: completion.thumbnailKey,
           thumbnailBase64
         });
 
         status.textContent =
-          'Video and thumbnail uploaded successfully! ❤️';
+          `Video uploaded successfully under ${selectedEventName}! ❤️`;
 
       } catch (thumbnailError) {
-        console.error('THUMBNAIL ERROR:', thumbnailError);
+        console.error(
+          'THUMBNAIL ERROR:',
+          thumbnailError
+        );
 
         status.textContent =
-          'Video uploaded successfully, but thumbnail creation failed.';
+          `Video uploaded under ${selectedEventName}, but thumbnail creation failed.`;
       }
 
-      // Refresh the unified gallery after upload.
+      // Refresh the unified gallery.
       if (typeof window.loadWeddingGallery === 'function') {
         await window.loadWeddingGallery();
       }
 
     } catch (error) {
-      status.textContent = 'Upload failed: ' + error.message;
-      console.error('WEDDING VIDEO UPLOAD ERROR:', error);
+      status.textContent =
+        'Upload failed: ' + error.message;
+
+      console.error(
+        'WEDDING VIDEO UPLOAD ERROR:',
+        error
+      );
 
     } finally {
       uploadButton.disabled = false;
@@ -193,6 +397,7 @@
   // -----------------------------------------------------
   // CREATE VIDEO THUMBNAIL
   // -----------------------------------------------------
+
   function createVideoThumbnail(file) {
     return new Promise((resolve, reject) => {
       const video = document.createElement('video');
@@ -247,9 +452,18 @@
         }
 
         try {
-          context.drawImage(video, 0, 0, width, height);
+          context.drawImage(
+            video,
+            0,
+            0,
+            width,
+            height
+          );
 
-          const image = canvas.toDataURL('image/jpeg', 0.75);
+          const image = canvas.toDataURL(
+            'image/jpeg',
+            0.75
+          );
 
           cleanup();
 
@@ -257,6 +471,7 @@
 
         } catch (error) {
           cleanup();
+
           reject(
             new Error('Could not encode the video thumbnail.')
           );
@@ -272,12 +487,19 @@
       video.preload = 'auto';
 
       video.addEventListener('error', () => {
-        fail('This video format cannot generate a thumbnail.');
+        fail(
+          'This video format cannot generate a thumbnail.'
+        );
       }, { once: true });
 
       video.addEventListener('loadeddata', () => {
         if (video.duration > 1) {
-          video.addEventListener('seeked', capture, { once: true });
+          video.addEventListener(
+            'seeked',
+            capture,
+            { once: true }
+          );
+
           video.currentTime = 1;
         } else {
           capture();
@@ -292,9 +514,11 @@
   // -----------------------------------------------------
   // UPLOAD DIRECTLY TO GOOGLE DRIVE
   // -----------------------------------------------------
+
   function uploadToDrive(uploadUrl, file, onProgress) {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
+
       let allBytesSent = false;
 
       xhr.open('PUT', uploadUrl, true);
@@ -308,7 +532,9 @@
         if (!event.lengthComputable) return;
 
         onProgress(
-          Math.round((event.loaded / event.total) * 100)
+          Math.round(
+            (event.loaded / event.total) * 100
+          )
         );
 
         if (event.loaded >= file.size) {
@@ -361,6 +587,7 @@
   // -----------------------------------------------------
   // GOOGLE APPS SCRIPT REQUEST
   // -----------------------------------------------------
+
   function post(data) {
     return new Promise((resolve, reject) => {
       const frame =
