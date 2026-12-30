@@ -14,10 +14,11 @@
   let weddingEvents = [];
   let publicPhotos = [];
   let publicVideos = [];
-  
+
   // -----------------------------------------------------
   // PHOTO SELECTION AND PREVIEW
   // -----------------------------------------------------
+
   let selectedPhotos = [];
   const previewObjectUrls = new Map();
 
@@ -28,7 +29,7 @@
 
     return previewObjectUrls.get(file);
   }
-  
+
   function releasePreviewObjectUrl(file) {
     const url = previewObjectUrls.get(file);
 
@@ -205,9 +206,13 @@
     selectedPhotos.forEach(releasePreviewObjectUrl);
     selectedPhotos = [];
     renderPhotoPreviews();
-    if (status) status.textContent = 'Selection cleared.';
+
+    if (status) {
+      status.textContent = 'Selection cleared.';
+    }
   });
-    function getPhotoMimeType(file) {
+
+  function getPhotoMimeType(file) {
     const browserType = (file.type || '').toLowerCase();
 
     if (browserType.startsWith('image/')) {
@@ -232,10 +237,10 @@
     return extensionTypes[extension] || '';
   }
 
-
   // -----------------------------------------------------
   // SHARED EVENT SELECTOR FOR PHOTO AND VIDEO UPLOADS
   // -----------------------------------------------------
+
   const photoPanel = uploadButton?.closest('.rsvp-panel');
 
   const eventLabel = document.createElement('label');
@@ -251,6 +256,7 @@
 
   if (photoPanel && input) {
     const inputLabel = input.closest('label');
+
     if (inputLabel) {
       inputLabel.insertAdjacentElement('beforebegin', eventLabel);
     } else {
@@ -261,6 +267,7 @@
   // -----------------------------------------------------
   // LOAD PUBLIC WEBSITE DATA
   // -----------------------------------------------------
+
   function loadPublicData() {
     return new Promise((resolve, reject) => {
       if (!apiUrl) {
@@ -318,56 +325,21 @@
   // -----------------------------------------------------
   // LOAD PUBLIC VIDEOS
   // -----------------------------------------------------
+
   function loadPublicVideos() {
     return post({
       action: 'videoList'
     }).then(result => {
-      return Array.isArray(result.videos) ? result.videos : [];
+      return Array.isArray(result.videos)
+        ? result.videos
+        : [];
     });
   }
 
   // -----------------------------------------------------
-  // REFRESH BOTH GALLERIES
-  // -----------------------------------------------------
-  async function loadWeddingGallery() {
-    gallery.textContent = 'Loading wedding memories…';
-
-    try {
-      const results = await Promise.all([
-        loadPublicData(),
-        loadPublicVideos()
-      ]);
-
-      const data = results[0];
-
-      weddingEvents = Array.isArray(data.events)
-        ? data.events
-        : [];
-
-      publicPhotos = Array.isArray(data.photos)
-        ? data.photos
-        : [];
-
-      publicVideos = results[1];
-
-      populateEventSelector();
-      renderEventNavigation();
-      renderGallery();
-
-    } catch (error) {
-      console.error('WEDDING GALLERY ERROR:', error);
-
-      gallery.textContent =
-        'Unable to load wedding memories. Please refresh the page.';
-    }
-  }
-
-  // Allow the video uploader to refresh this gallery.
-  window.loadWeddingGallery = loadWeddingGallery;
-
-  // -----------------------------------------------------
   // EVENT SELECTOR
   // -----------------------------------------------------
+
   function populateEventSelector() {
     const previousValue = eventSelect.value;
 
@@ -396,6 +368,7 @@
       weddingEvents.some(e => e.event_id === requestedEvent)
     ) {
       eventSelect.value = requestedEvent;
+
     } else if (weddingEvents.length) {
       eventSelect.value = weddingEvents[0].event_id;
     }
@@ -404,6 +377,7 @@
   // -----------------------------------------------------
   // EVENT NAVIGATION
   // -----------------------------------------------------
+
   function renderEventNavigation() {
     navigation.replaceChildren();
 
@@ -443,6 +417,7 @@
   // -----------------------------------------------------
   // COMPLETE WEDDING TIMELINE
   // -----------------------------------------------------
+
   function renderGallery() {
     gallery.replaceChildren();
 
@@ -558,6 +533,7 @@
   // -----------------------------------------------------
   // EMPTY SECTION MESSAGE
   // -----------------------------------------------------
+
   function createEmptyMessage(message) {
     const element = document.createElement('p');
 
@@ -572,6 +548,7 @@
   // -----------------------------------------------------
   // PHOTO CARD
   // -----------------------------------------------------
+
   function createPhotoCard(photo) {
     const card = document.createElement('button');
 
@@ -624,6 +601,7 @@
   // -----------------------------------------------------
   // ENLARGED PHOTO VIEWER
   // -----------------------------------------------------
+
   function openPhotoViewer(photo) {
     const overlay = document.createElement('div');
 
@@ -697,6 +675,7 @@
   // -----------------------------------------------------
   // VIDEO THUMBNAIL URL
   // -----------------------------------------------------
+
   function getThumbnailUrl(video) {
     const savedUrl = String(video.thumbnailUrl || '').trim();
 
@@ -729,6 +708,7 @@
   // -----------------------------------------------------
   // VIDEO CARD - INLINE PLAYBACK, NO DOWNLOAD LINK
   // -----------------------------------------------------
+
   function createVideoCard(video) {
     const card = document.createElement('article');
 
@@ -830,10 +810,10 @@
     return card;
   }
 
- 
   // -----------------------------------------------------
   // PHOTO UPLOAD - CONFIRMATION AND EXISTING APPS SCRIPT
   // -----------------------------------------------------
+
   if (uploadButton) {
     uploadButton.style.display = 'none';
   }
@@ -864,7 +844,7 @@
     clearPhotosButton.disabled = true;
     input.disabled = true;
     eventSelect.disabled = true;
-    
+
     renderPhotoPreviews();
 
     try {
@@ -948,6 +928,7 @@
   // -----------------------------------------------------
   // APPS SCRIPT POST REQUEST
   // -----------------------------------------------------
+
   function post(data) {
     return new Promise((resolve, reject) => {
       const frame =
@@ -1034,53 +1015,59 @@
   }
 
   // -----------------------------------------------------
-  // START GALLERY
+  // START GALLERY - PHOTOS FIRST, VIDEOS IN BACKGROUND
   // -----------------------------------------------------
+
   async function loadWeddingGallery() {
-  gallery.textContent = 'Loading wedding memories…';
+    gallery.textContent = 'Loading wedding memories…';
 
-  try {
-    const [photoResult, videoResult] = await Promise.allSettled([
-      loadPublicData(),
+    try {
+      // First load essential event and photo data.
+      const data = await loadPublicData();
+
+      weddingEvents = Array.isArray(data.events)
+        ? data.events
+        : [];
+
+      publicPhotos = Array.isArray(data.photos)
+        ? data.photos
+        : [];
+
+      // Display events, navigation and photographs immediately.
+      populateEventSelector();
+      renderEventNavigation();
+      renderGallery();
+
+      // Load videos separately in the background.
+      // A slow or failed video request will not block photographs.
       loadPublicVideos()
-    ]);
+        .then(videos => {
+          publicVideos = videos;
 
-    // Photo and event data are essential.
-    if (photoResult.status === 'rejected') {
-      throw photoResult.reason;
+          // Refresh gallery to display videos when ready.
+          renderGallery();
+        })
+        .catch(error => {
+          publicVideos = [];
+
+          console.error(
+            'WEDDING VIDEO LOADING ERROR:',
+            error
+          );
+        });
+
+    } catch (error) {
+      console.error('WEDDING GALLERY ERROR:', error);
+
+      gallery.textContent =
+        'Unable to load wedding memories. Please refresh the page.';
     }
-
-    const data = photoResult.value;
-
-    weddingEvents = Array.isArray(data.events)
-      ? data.events
-      : [];
-
-    publicPhotos = Array.isArray(data.photos)
-      ? data.photos
-      : [];
-
-    // Videos are optional; their failure must not block photos.
-    if (videoResult.status === 'fulfilled') {
-      publicVideos = videoResult.value;
-    } else {
-      publicVideos = [];
-      console.error(
-        'WEDDING VIDEO LOADING ERROR:',
-        videoResult.reason
-      );
-    }
-
-    populateEventSelector();
-    renderEventNavigation();
-    renderGallery();
-
-  } catch (error) {
-    console.error('WEDDING GALLERY ERROR:', error);
-
-    gallery.textContent =
-      'Unable to load wedding memories. Please refresh the page.';
   }
-}
-window.loadWeddingGallery = loadWeddingGallery;
+
+  // Allow the video uploader to refresh this gallery.
+  window.loadWeddingGallery = loadWeddingGallery;
+
+  // Start loading the gallery when the page opens.
+  loadWeddingGallery();
+
 })();
