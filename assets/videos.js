@@ -1,4 +1,3 @@
-
 (() => {
   const cfg = window.WEDDING_CONFIG || {};
 
@@ -77,6 +76,115 @@
     uploadSection.querySelector('#wedding-video-event');
 
   // -----------------------------------------------------
+  // VIDEO PREVIEW BEFORE UPLOAD
+  // -----------------------------------------------------
+
+  let selectedVideoPreviewUrl = '';
+
+  const previewPanel = document.createElement('div');
+  previewPanel.id = 'wedding-video-preview-panel';
+  previewPanel.style.display = 'none';
+  previewPanel.style.margin = '16px 0 20px';
+  previewPanel.style.padding = '14px';
+  previewPanel.style.border = '1px solid rgba(200,163,106,.35)';
+  previewPanel.style.borderRadius = '12px';
+  previewPanel.style.background = 'rgba(33,17,15,.65)';
+
+  const previewHeading = document.createElement('h4');
+  previewHeading.textContent = 'Video preview';
+  previewHeading.style.margin = '0 0 10px';
+
+  const previewPlayer = document.createElement('video');
+  previewPlayer.controls = true;
+  previewPlayer.playsInline = true;
+  previewPlayer.preload = 'metadata';
+  previewPlayer.style.display = 'block';
+  previewPlayer.style.width = '100%';
+  previewPlayer.style.maxHeight = '420px';
+  previewPlayer.style.aspectRatio = '16 / 9';
+  previewPlayer.style.objectFit = 'contain';
+  previewPlayer.style.background = '#100b0a';
+  previewPlayer.style.borderRadius = '8px';
+
+  const previewFileName = document.createElement('p');
+  previewFileName.className = 'tiny';
+  previewFileName.style.margin = '10px 0 12px';
+  previewFileName.style.overflowWrap = 'anywhere';
+
+  const removePreviewButton = document.createElement('button');
+  removePreviewButton.type = 'button';
+  removePreviewButton.className = 'gold-button';
+  removePreviewButton.textContent = 'REMOVE VIDEO';
+
+  previewPanel.append(
+    previewHeading,
+    previewPlayer,
+    previewFileName,
+    removePreviewButton
+  );
+
+  const videoInputLabel = input.closest('label');
+
+  if (videoInputLabel) {
+    videoInputLabel.insertAdjacentElement('afterend', previewPanel);
+  } else {
+    uploadButton.insertAdjacentElement('beforebegin', previewPanel);
+  }
+
+  function clearVideoPreview(clearInput = false) {
+    previewPlayer.pause();
+    previewPlayer.removeAttribute('src');
+    previewPlayer.load();
+
+    if (selectedVideoPreviewUrl) {
+      URL.revokeObjectURL(selectedVideoPreviewUrl);
+      selectedVideoPreviewUrl = '';
+    }
+
+    if (clearInput) input.value = '';
+
+    previewPanel.style.display = 'none';
+    previewFileName.textContent = '';
+  }
+
+  input.addEventListener('change', () => {
+    clearVideoPreview(false);
+
+    const file = input.files && input.files[0];
+    if (!file) return;
+
+    if (!file.type || !file.type.startsWith('video/')) {
+      status.textContent = 'Please select a valid video file.';
+      input.value = '';
+      return;
+    }
+
+    if (file.size > MAX_VIDEO_SIZE) {
+      status.textContent = 'Video must not exceed 500 MB.';
+      input.value = '';
+      return;
+    }
+
+    selectedVideoPreviewUrl = URL.createObjectURL(file);
+    previewPlayer.src = selectedVideoPreviewUrl;
+
+    previewFileName.textContent =
+      `${file.name} · ${(file.size / (1024 * 1024)).toFixed(1)} MB`;
+
+    previewPanel.style.display = 'block';
+
+    status.textContent =
+      'Preview your video, then select UPLOAD VIDEO when ready.';
+  });
+
+  removePreviewButton.addEventListener('click', () => {
+    clearVideoPreview(true);
+
+    status.textContent =
+      'Selected video removed. Choose another video when ready.';
+  });
+
+  // -----------------------------------------------------
   // WEDDING FUNCTION DROPDOWN
   // -----------------------------------------------------
 
@@ -101,6 +209,9 @@
       videoEventSelector.appendChild(option);
     });
 
+    const requestedEvent =
+      new URLSearchParams(window.location.search).get('event');
+
     if (
       previousValue &&
       Array.from(videoEventSelector.options).some(
@@ -108,10 +219,24 @@
       )
     ) {
       videoEventSelector.value = previousValue;
+
+    } else if (
+      requestedEvent &&
+      Array.from(videoEventSelector.options).some(
+        option => option.value === requestedEvent
+      )
+    ) {
+      videoEventSelector.value = requestedEvent;
+
+    } else if (videoEventSelector.options.length > 1) {
+      videoEventSelector.selectedIndex = 1;
     }
   }
 
-  // Load functions directly from Apps Script.
+  // -----------------------------------------------------
+  // LOAD WEDDING FUNCTIONS
+  // -----------------------------------------------------
+
   function loadWeddingFunctions() {
     return new Promise((resolve, reject) => {
       if (!cfg.apiUrl) {
@@ -188,12 +313,12 @@
     });
   }
 
-  // Load wedding functions once from the public Apps Script endpoint.
-  // Do not observe document.body here: changing this dropdown would
-  // retrigger a page-wide MutationObserver and could freeze the browser.
+  // Load wedding functions once.
+  // No page-wide MutationObserver is used here.
   async function initialiseVideoEvents() {
     try {
       await loadWeddingFunctions();
+
     } catch (error) {
       console.error('VIDEO EVENT LOADING ERROR:', error);
 
@@ -203,6 +328,12 @@
   }
 
   initialiseVideoEvents();
+
+  window.addEventListener('beforeunload', () => {
+    if (selectedVideoPreviewUrl) {
+      URL.revokeObjectURL(selectedVideoPreviewUrl);
+    }
+  });
 
   // -----------------------------------------------------
   // SELECTED WEDDING FUNCTION
@@ -253,6 +384,10 @@
       ].textContent;
 
     uploadButton.disabled = true;
+    input.disabled = true;
+    videoEventSelector.disabled = true;
+    removePreviewButton.disabled = true;
+
     progress.style.display = 'block';
     progress.value = 0;
 
@@ -281,6 +416,7 @@
         file,
         percent => {
           progress.value = percent;
+
           status.textContent =
             `Uploading video… ${percent}%`;
         }
@@ -303,7 +439,8 @@
       }
 
       progress.value = 100;
-      input.value = '';
+
+      clearVideoPreview(true);
 
       status.textContent =
         'Video uploaded. Creating thumbnail…';
@@ -350,6 +487,9 @@
 
     } finally {
       uploadButton.disabled = false;
+      input.disabled = false;
+      videoEventSelector.disabled = false;
+      removePreviewButton.disabled = false;
     }
   });
 
@@ -460,6 +600,7 @@
           );
 
           video.currentTime = 1;
+
         } else {
           capture();
         }
@@ -508,6 +649,7 @@
       xhr.onload = () => {
         if (xhr.status === 200 || xhr.status === 201) {
           resolve({ transferSent: true });
+
         } else {
           reject(
             new Error(
@@ -526,6 +668,7 @@
 
         if (allBytesSent) {
           resolve({ transferSent: true });
+
         } else {
           reject(
             new Error(
@@ -600,29 +743,28 @@
       }, 60000);
 
       const handler = event => {
+        // Apps Script may serve the response from a redirected
+        // googleusercontent origin. Match the iframe source, as the
+        // working photo uploader does, rather than blocking by origin.
         if (event.source !== frame.contentWindow) return;
 
-        const allowedOrigin =
-          event.origin === 'https://script.google.com' ||
-          event.origin.endsWith('.googleusercontent.com');
-
-        if (!allowedOrigin) return;
+        const response = event.data;
 
         if (
-          !event.data ||
-          typeof event.data.ok !== 'boolean'
+          !response ||
+          typeof response !== 'object' ||
+          typeof response.ok !== 'boolean'
         ) {
           return;
         }
 
-        if (event.data.ok) {
-          finish(resolve, event.data);
+        if (response.ok) {
+          finish(resolve, response);
+
         } else {
           finish(
             reject,
-            new Error(
-              event.data.error || 'Server request failed.'
-            )
+            new Error(response.error || 'Server request failed.')
           );
         }
       };
@@ -631,6 +773,7 @@
 
       try {
         form.submit();
+
       } catch (error) {
         finish(reject, error);
       }
