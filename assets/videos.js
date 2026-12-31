@@ -434,6 +434,10 @@
             }
           );
 
+          // Verify the uploaded video through Apps Script.
+          status.textContent =
+            `Transfer finished. Verifying video ${i + 1} of ${files.length} with Google Drive...`;
+          
           // Register the completed video.
           const completion = await post({
             action: 'videoUploadComplete',
@@ -630,11 +634,19 @@
   // UPLOAD DIRECTLY TO GOOGLE DRIVE
   // -----------------------------------------------------
 
+
   function uploadToDrive(uploadUrl, file, onProgress) {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
 
       let allBytesSent = false;
+      let settled = false;
+
+      const finish = (callback, value) => {
+        if (settled) return;
+        settled = true;
+        callback(value);
+      };
 
       xhr.open('PUT', uploadUrl, true);
 
@@ -646,11 +658,11 @@
       xhr.upload.onprogress = event => {
         if (!event.lengthComputable) return;
 
-        onProgress(
-          Math.round(
-            (event.loaded / event.total) * 100
-          )
+        const percent = Math.round(
+          (event.loaded / event.total) * 100
         );
+
+        onProgress(percent);
 
         if (event.loaded >= file.size) {
           allBytesSent = true;
@@ -663,10 +675,14 @@
 
       xhr.onload = () => {
         if (xhr.status === 200 || xhr.status === 201) {
-          resolve({ transferSent: true });
+          finish(resolve, {
+            transferSent: true,
+            responseReadable: true
+          });
 
         } else {
-          reject(
+          finish(
+            reject,
             new Error(
               `Google Drive upload error (${xhr.status}).`
             )
@@ -675,31 +691,44 @@
       };
 
       xhr.onerror = () => {
-        console.error('DRIVE UPLOAD ERROR:', {
+        console.warn('Google Drive response could not be read:', {
           status: xhr.status,
           readyState: xhr.readyState,
           allBytesSent
         });
 
         if (allBytesSent) {
-          resolve({ transferSent: true });
+          // The browser sent all bytes but could not read
+          // Google's response because of CORS.
+          // Apps Script will verify the actual uploaded file.
+
+          finish(resolve, {
+            transferSent: true,
+            responseReadable: false,
+            verificationRequired: true
+          });
 
         } else {
-          reject(
+          finish(
+            reject,
             new Error(
-              'Network error during video upload. Please try again.'
+              'Video transfer was interrupted before all bytes were sent.'
             )
           );
         }
       };
 
       xhr.onabort = () => {
-        reject(new Error('Upload was cancelled.'));
+        finish(
+          reject,
+          new Error('Upload was cancelled.')
+        );
       };
 
       xhr.send(file);
     });
   }
+
 
   // -----------------------------------------------------
   // GOOGLE APPS SCRIPT REQUEST
