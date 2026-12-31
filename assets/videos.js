@@ -31,6 +31,7 @@
         id="wedding-video-file"
         type="file"
         accept="video/*"
+        multiple
       >
     </label>
 
@@ -150,31 +151,37 @@
   input.addEventListener('change', () => {
     clearVideoPreview(false);
 
-    const file = input.files && input.files[0];
-    if (!file) return;
+    const files = Array.from(input.files || []);
 
-    if (!file.type || !file.type.startsWith('video/')) {
-      status.textContent = 'Please select a valid video file.';
-      input.value = '';
-      return;
+    if (!files.length) return;
+
+    for (const file of files) {
+      if (!file.type || !file.type.startsWith('video/')) {
+        status.textContent = 'Please select only valid video files.';
+        input.value = '';
+        return;
+      }
+
+      if (file.size > MAX_VIDEO_SIZE) {
+        status.textContent =
+          `${file.name} exceeds the 500 MB limit.`;
+        input.value = '';
+        return;
+      }
     }
 
-    if (file.size > MAX_VIDEO_SIZE) {
-      status.textContent = 'Video must not exceed 500 MB.';
-      input.value = '';
-      return;
-    }
+    const firstFile = files[0];
 
-    selectedVideoPreviewUrl = URL.createObjectURL(file);
+    selectedVideoPreviewUrl = URL.createObjectURL(firstFile);
     previewPlayer.src = selectedVideoPreviewUrl;
 
     previewFileName.textContent =
-      `${file.name} · ${(file.size / (1024 * 1024)).toFixed(1)} MB`;
+      `${files.length} video(s) selected. Previewing: ${firstFile.name}`;
 
     previewPanel.style.display = 'block';
 
     status.textContent =
-      'Preview your video, then select UPLOAD VIDEO when ready.';
+      `${files.length} videos selected. All will upload to the selected wedding function.`;
   });
 
   removePreviewButton.addEventListener('click', () => {
@@ -348,37 +355,33 @@
   // -----------------------------------------------------
 
   uploadButton.addEventListener('click', async () => {
-    const file = input.files && input.files[0];
+    const files = Array.from(input.files || []);
 
-    if (!file) {
-      status.textContent = 'Please choose a video first.';
-      return;
-    }
-
-    if (!file.type || !file.type.startsWith('video/')) {
-      status.textContent = 'Please select a valid video file.';
-      return;
-    }
-
-    if (file.size > MAX_VIDEO_SIZE) {
-      status.textContent = 'Video must not exceed 500 MB.';
-      return;
-    }
-
-    if (!cfg.apiUrl) {
-      status.textContent = 'Video service is not connected.';
+    if (!files.length) {
+      status.textContent = 'Please select at least one video.';
       return;
     }
 
     const eventId = getSelectedEventId();
 
     if (!eventId) {
-      status.textContent =
-        'Please select the wedding function for this video.';
+      status.textContent = 'Please select a wedding function.';
       return;
     }
 
-    const selectedEventName =
+    for (const file of files) {
+      if (!file.type || !file.type.startsWith('video/')) {
+        status.textContent = `Invalid video: ${file.name}`;
+        return;
+      }
+
+      if (file.size > MAX_VIDEO_SIZE) {
+        status.textContent = `${file.name} exceeds 500 MB.`;
+        return;
+      }
+    }
+
+    const eventName =
       videoEventSelector.options[
         videoEventSelector.selectedIndex
       ].textContent;
@@ -389,101 +392,112 @@
     removePreviewButton.disabled = true;
 
     progress.style.display = 'block';
-    progress.value = 0;
+
+    let successful = 0;
+    const failures = [];
 
     try {
-      status.textContent =
-        `Preparing video for ${selectedEventName}…`;
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
 
-      // Start resumable upload session.
-      const session = await post({
-        action: 'videoUploadStart',
-        eventId,
-        fileName: file.name,
-        mimeType: file.type,
-        fileSize: file.size
-      });
+        progress.value = 0;
 
-      if (!session.uploadUrl || !session.uploadKey) {
-        throw new Error('Could not create an upload session.');
-      }
+        status.textContent =
+          `Preparing video ${i + 1} of ${files.length}: ${file.name}`;
 
-      // Upload video directly to Google Drive.
-      status.textContent = 'Uploading video…';
+        try {
+          // Create an individual upload session.
+          const session = await post({
+            action: 'videoUploadStart',
+            eventId,
+            fileName: file.name,
+            mimeType: file.type,
+            fileSize: file.size
+          });
 
-      await uploadToDrive(
-        session.uploadUrl,
-        file,
-        percent => {
-          progress.value = percent;
+          if (!session.uploadUrl || !session.uploadKey) {
+            throw new Error('Upload session was not created.');
+          }
 
+          // Upload this video to Drive.
           status.textContent =
-            `Uploading video… ${percent}%`;
+            `Uploading ${i + 1} of ${files.length}: ${file.name}`;
+
+          await uploadToDrive(
+            session.uploadUrl,
+            file,
+            percent => {
+              progress.value = percent;
+
+              status.textContent =
+                `Video ${i + 1}/${files.length}: ${percent}%`;
+            }
+          );
+
+          // Register the completed video.
+          const completion = await post({
+            action: 'videoUploadComplete',
+            eventId,
+            uploadKey: session.uploadKey
+          });
+
+          if (!completion.fileId) {
+            throw new Error('Video registration failed.');
+          }
+
+          successful++;
+
+          // Create thumbnail without interrupting the batch.
+          try {
+            const thumbnailBase64 =
+              await createVideoThumbnail(file);
+
+            await post({
+              action: 'videoThumbnail',
+              fileId: completion.fileId,
+              eventId,
+              thumbnailBase64
+            });
+
+          } catch (thumbnailError) {
+            console.warn(
+              'Thumbnail failed for ' + file.name,
+              thumbnailError
+            );
+          }
+
+        } catch (error) {
+          console.error(
+            'VIDEO UPLOAD FAILED:',
+            file.name,
+              error
+          );
+
+          failures.push(
+            file.name + ': ' + error.message
+          );
         }
-      );
-
-      // Register completed upload in Apps Script.
-      status.textContent =
-        'Verifying video in Google Drive…';
-
-      const completion = await post({
-        action: 'videoUploadComplete',
-        eventId,
-        uploadKey: session.uploadKey
-      });
-
-      if (!completion.fileId) {
-        throw new Error(
-          'Video was transferred, but the server did not return its file ID.'
-        );
       }
 
       progress.value = 100;
 
-      clearVideoPreview(true);
-
-      status.textContent =
-        'Video uploaded. Creating thumbnail…';
-
-      // Generate and upload thumbnail.
-      try {
-        const thumbnailBase64 =
-          await createVideoThumbnail(file);
-
-        await post({
-          action: 'videoThumbnail',
-          fileId: completion.fileId,
-          eventId,
-          thumbnailKey: completion.thumbnailKey,
-          thumbnailBase64
-        });
-
+        if (successful === files.length) {
         status.textContent =
-          `Video uploaded successfully under ${selectedEventName}! ❤️`;
+          `All ${successful} videos uploaded successfully under ${eventName}! ❤️`;
 
-      } catch (thumbnailError) {
-        console.error(
-          'THUMBNAIL ERROR:',
-          thumbnailError
-        );
-
+      } else {
         status.textContent =
-          `Video uploaded under ${selectedEventName}, but thumbnail creation failed.`;
+          `${successful} of ${files.length} videos uploaded successfully. ` +
+          `Failed: ${failures.join(' | ')}`;
       }
 
-      // Refresh the unified gallery.
-      if (typeof window.loadWeddingGallery === 'function') {
-        await window.loadWeddingGallery();
+      if (successful > 0) {
+        clearVideoPreview(true);
+
+        if (typeof window.loadWeddingGallery === 'function') {
+          await window.loadWeddingGallery();
+        }
       }
-
-    } catch (error) {
-      status.textContent =
-        'Upload failed: ' + error.message;
-
-      console.error(
-        'WEDDING VIDEO UPLOAD ERROR:',
-        error
-      );
 
     } finally {
       uploadButton.disabled = false;
