@@ -794,4 +794,386 @@
     });
   }
 
+  // -----------------------------------------------------
+  // PUBLIC WEDDING VIDEO GALLERY
+  // -----------------------------------------------------
+
+  const videoGallery = document.createElement('section');
+  videoGallery.id = 'wedding-public-video-gallery';
+  videoGallery.style.marginTop = '35px';
+
+  videoGallery.innerHTML = `
+    <h3>Wedding Videos</h3>
+    <p class="body-copy">Relive the beautiful moments of our celebrations.</p>
+    <div id="wedding-video-gallery-content">
+      <p class="tiny">Loading wedding videos...</p>
+    </div>
+  `;
+
+  const mainElement = document.querySelector('main');
+
+  if (mainElement) {
+    mainElement.appendChild(videoGallery);
+  } else {
+    uploadSection.insertAdjacentElement('afterend', videoGallery);
+  }
+
+  const galleryContent =
+    videoGallery.querySelector('#wedding-video-gallery-content');
+
+  // Gallery styling
+  const galleryStyle = document.createElement('style');
+
+  galleryStyle.textContent = `
+    #wedding-public-video-gallery .video-event-group {
+      margin: 25px 0 35px;
+    }
+
+    #wedding-public-video-gallery .video-event-title {
+      font-family: inherit;
+      font-size: 1.35rem;
+      margin-bottom: 15px;
+      color: var(--gold2, #e8d3a9);
+    }
+
+    #wedding-public-video-gallery .video-gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 18px;
+    }
+
+    #wedding-public-video-gallery .video-gallery-card {
+      overflow: hidden;
+      border: 1px solid rgba(200,163,106,.3);
+      border-radius: 13px;
+      background: rgba(33,17,15,.75);
+    }
+
+    #wedding-public-video-gallery .video-gallery-poster {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #100b0a;
+      overflow: hidden;
+    }
+
+    #wedding-public-video-gallery .video-gallery-poster img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    #wedding-public-video-gallery .video-poster-fallback {
+      display: flex;
+      width: 100%;
+      height: 100%;
+      align-items: center;
+      justify-content: center;
+      color: var(--gold2, #e8d3a9);
+      font-size: 42px;
+    }
+
+    #wedding-public-video-gallery .video-play-button {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 54px;
+      height: 54px;
+      border: 1px solid rgba(255,255,255,.7);
+      border-radius: 50%;
+      background: rgba(50,25,25,.85);
+      color: white;
+      font-size: 23px;
+      cursor: pointer;
+    }
+
+    #wedding-public-video-gallery .video-gallery-card iframe {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border: 0;
+      background: #100b0a;
+    }
+
+    #wedding-public-video-gallery .video-gallery-info {
+      padding: 12px;
+    }
+
+    #wedding-public-video-gallery .video-gallery-name {
+      overflow-wrap: anywhere;
+      font-size: .95rem;
+      margin: 0;
+    }
+
+    #wedding-public-video-gallery .video-gallery-size {
+      margin: 6px 0 0;
+      opacity: .7;
+      font-size: .78rem;
+    }
+
+    #wedding-public-video-gallery .video-gallery-close {
+      margin: 10px 12px 12px;
+      padding: 7px 12px;
+      border: 1px solid rgba(200,163,106,.5);
+      border-radius: 7px;
+      color: var(--gold2, #e8d3a9);
+      background: transparent;
+      cursor: pointer;
+    }
+
+    @media(max-width:600px) {
+      #wedding-public-video-gallery .video-gallery-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  `;
+
+  document.head.appendChild(galleryStyle);
+
+  function formatVideoSize(bytes) {
+    const mb = Number(bytes || 0) / (1024 * 1024);
+    return mb.toFixed(1) + ' MB';
+  }
+
+  function loadVideoList() {
+    return new Promise((resolve, reject) => {
+      if (!cfg.apiUrl) {
+        reject(new Error('Wedding API is not configured.'));
+        return;
+      }
+
+      const callbackName =
+        'weddingVideoListCallback_' +
+        Date.now() + '_' +
+        Math.floor(Math.random() * 100000);
+
+      const script = document.createElement('script');
+
+      let settled = false;
+
+      const cleanup = () => {
+        clearTimeout(timeout);
+        script.remove();
+
+        try {
+          delete window[callbackName];
+        } catch (error) {
+          window[callbackName] = undefined;
+        }
+      };
+
+      const finish = (callback, value) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        callback(value);
+      };
+
+      const timeout = setTimeout(() => {
+        finish(
+          reject,
+          new Error('Video gallery request timed out.')
+        );
+      }, 20000);
+
+      window[callbackName] = data => {
+        if (!data || data.ok !== true || !Array.isArray(data.videos)) {
+          finish(
+            reject,
+            new Error('Invalid video gallery response.')
+          );
+          return;
+        }
+
+        finish(resolve, data.videos);
+      };
+
+      script.onerror = () => {
+        finish(
+          reject,
+          new Error('Could not connect to the video gallery.')
+        );
+      };
+
+      const separator = cfg.apiUrl.includes('?') ? '&' : '?';
+
+      script.src =
+        cfg.apiUrl +
+        separator +
+        'action=videoList' +
+        '&callback=' + encodeURIComponent(callbackName) +
+        '&_=' + Date.now();
+
+      document.head.appendChild(script);
+    });
+  }
+
+  function createVideoCard(video) {
+    const card = document.createElement('article');
+    card.className = 'video-gallery-card';
+
+    const poster = document.createElement('div');
+    poster.className = 'video-gallery-poster';
+
+    const thumbnail = document.createElement('img');
+
+    thumbnail.alt = 'Video thumbnail: ' + video.fileName;
+    thumbnail.loading = 'lazy';
+
+    const fallback = document.createElement('div');
+    fallback.className = 'video-poster-fallback';
+    fallback.textContent = '▶';
+
+    poster.appendChild(fallback);
+
+    const thumbnailUrl = video.thumbnailUrl ||
+      (
+        'https://drive.google.com/thumbnail?id=' +
+        encodeURIComponent(video.fileId) +
+        '&sz=w640'
+      );
+
+    thumbnail.onload = () => {
+      fallback.remove();
+      poster.insertBefore(thumbnail, poster.firstChild);
+    };
+
+    thumbnail.onerror = () => {
+      thumbnail.remove();
+    };
+
+    thumbnail.src = thumbnailUrl;
+
+    const playButton = document.createElement('button');
+    playButton.type = 'button';
+    playButton.className = 'video-play-button';
+    playButton.textContent = '▶';
+    playButton.setAttribute(
+      'aria-label',
+      'Play ' + video.fileName
+    );
+
+    poster.appendChild(playButton);
+
+    const info = document.createElement('div');
+    info.className = 'video-gallery-info';
+
+    const name = document.createElement('p');
+    name.className = 'video-gallery-name';
+    name.textContent = video.fileName || 'Wedding video';
+
+    const size = document.createElement('p');
+    size.className = 'video-gallery-size';
+    size.textContent = formatVideoSize(video.fileSize);
+
+    info.append(name, size);
+
+    card.append(poster, info);
+
+    function openPlayer() {
+      if (card.querySelector('iframe')) return;
+
+      const iframe = document.createElement('iframe');
+
+      iframe.src = video.previewUrl;
+      iframe.title = video.fileName || 'Wedding video';
+      iframe.allow = 'autoplay; fullscreen; picture-in-picture';
+      iframe.allowFullscreen = true;
+      iframe.loading = 'lazy';
+
+      const closeButton = document.createElement('button');
+      closeButton.type = 'button';
+      closeButton.className = 'video-gallery-close';
+      closeButton.textContent = 'CLOSE VIDEO';
+
+      closeButton.addEventListener('click', () => {
+        iframe.src = 'about:blank';
+        iframe.remove();
+        closeButton.remove();
+        poster.style.display = 'block';
+      });
+
+      poster.style.display = 'none';
+
+      card.insertBefore(iframe, info);
+      card.insertBefore(closeButton, info);
+    }
+
+    playButton.addEventListener('click', openPlayer);
+
+    return card;
+  }
+
+  async function loadWeddingGallery() {
+    galleryContent.innerHTML =
+      '<p class="tiny">Loading wedding videos...</p>';
+
+    try {
+      const videos = await loadVideoList();
+
+      const requestedEvent =
+        new URLSearchParams(window.location.search).get('event');
+
+      const visibleVideos = requestedEvent
+        ? videos.filter(video => video.eventId === requestedEvent)
+        : videos;
+
+      if (!visibleVideos.length) {
+        galleryContent.innerHTML =
+          '<p class="tiny">No videos have been shared for this function yet.</p>';
+        return;
+      }
+
+      galleryContent.innerHTML = '';
+
+      const groups = new Map();
+
+      visibleVideos.forEach(video => {
+        const eventId = video.eventId || 'OTHER';
+
+        if (!groups.has(eventId)) {
+          groups.set(eventId, {
+            name: video.eventName || 'Wedding celebrations',
+            videos: []
+          });
+        }
+
+        groups.get(eventId).videos.push(video);
+      });
+
+      groups.forEach(group => {
+        const section = document.createElement('section');
+        section.className = 'video-event-group';
+
+        const heading = document.createElement('h4');
+        heading.className = 'video-event-title';
+        heading.textContent = group.name;
+
+        const grid = document.createElement('div');
+        grid.className = 'video-gallery-grid';
+
+        group.videos.forEach(video => {
+          grid.appendChild(createVideoCard(video));
+        });
+
+        section.append(heading, grid);
+        galleryContent.appendChild(section);
+      });
+
+    } catch (error) {
+      console.error('VIDEO GALLERY ERROR:', error);
+
+      galleryContent.innerHTML =
+        '<p class="tiny">Unable to load videos. Please refresh the page.</p>';
+    }
+  }
+
+  // Allow the uploader to refresh the gallery after upload.
+  window.loadWeddingGallery = loadWeddingGallery;
+
+  // Load videos when the page opens.
+  loadWeddingGallery();
+
 })();
