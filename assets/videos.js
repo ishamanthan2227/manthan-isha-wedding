@@ -36,7 +36,7 @@
     </label>
 
     <button class="gold-button" id="wedding-video-upload">
-      UPLOAD VIDEO
+      CONFIRM UPLOAD
     </button>
 
     <p id="wedding-video-status" class="status"></p>
@@ -78,9 +78,10 @@
 
 
 
+
   // -----------------------------------------------------
   // MULTIPLE VIDEO PREVIEWS BEFORE UPLOAD
-  // WITH INDIVIDUAL REMOVAL
+  // PHOTO-STYLE CROSS REMOVAL + CLEAR ALL
   // -----------------------------------------------------
 
   let selectedVideoPreviewUrls = [];
@@ -95,18 +96,18 @@
   previewPanel.style.background = 'rgba(33,17,15,.65)';
 
   const previewHeading = document.createElement('h4');
-  previewHeading.textContent = 'Selected video previews';
+  previewHeading.textContent = 'Selected videos';
   previewHeading.style.margin = '0 0 14px';
 
   const previewList = document.createElement('div');
   previewList.style.display = 'grid';
-  previewList.style.gridTemplateColumns = '1fr';
-  previewList.style.gap = '18px';
+  previewList.style.gridTemplateColumns = 'repeat(auto-fit, minmax(220px, 1fr))';
+  previewList.style.gap = '14px';
 
   const removePreviewButton = document.createElement('button');
   removePreviewButton.type = 'button';
   removePreviewButton.className = 'gold-button';
-  removePreviewButton.textContent = 'REMOVE ALL VIDEOS';
+  removePreviewButton.textContent = 'CLEAR ALL';
   removePreviewButton.style.marginTop = '16px';
 
   previewPanel.append(
@@ -129,20 +130,14 @@
     selectedVideoPreviewUrls.forEach((item, index) => {
       const card = document.createElement('div');
 
-      card.style.padding = '12px';
+      card.style.position = 'relative';
+      card.style.padding = '10px';
       card.style.border = '1px solid rgba(200,163,106,.25)';
       card.style.borderRadius = '10px';
       card.style.background = 'rgba(0,0,0,.2)';
+      card.style.minWidth = '0';
 
-      const heading = document.createElement('p');
-
-      heading.textContent =
-        `Video ${index + 1} of ${selectedVideoPreviewUrls.length}: ${item.file.name}`;
-
-      heading.style.margin = '0 0 10px';
-      heading.style.overflowWrap = 'anywhere';
-      heading.style.fontWeight = '600';
-
+      // Video preview
       const player = document.createElement('video');
 
       player.controls = true;
@@ -152,26 +147,57 @@
 
       player.style.display = 'block';
       player.style.width = '100%';
-      player.style.maxHeight = '360px';
+      player.style.maxHeight = '240px';
       player.style.aspectRatio = '16 / 9';
       player.style.objectFit = 'contain';
       player.style.background = '#100b0a';
       player.style.borderRadius = '8px';
 
+      // Filename
+      const heading = document.createElement('p');
+
+      heading.textContent = item.file.name;
+      heading.style.margin = '9px 30px 5px 0';
+      heading.style.overflowWrap = 'anywhere';
+      heading.style.fontWeight = '600';
+
+      // File size
       const details = document.createElement('p');
 
       details.className = 'tiny';
       details.textContent =
         `File size: ${(item.file.size / (1024 * 1024)).toFixed(2)} MB`;
 
-      details.style.margin = '8px 0';
+      details.style.margin = '4px 0 2px';
 
+      // Individual cross button
       const removeButton = document.createElement('button');
 
       removeButton.type = 'button';
-      removeButton.className = 'gold-button';
-      removeButton.textContent = 'REMOVE THIS VIDEO';
-      removeButton.style.marginTop = '6px';
+      removeButton.className = 'video-remove-one';
+      removeButton.textContent = '×';
+      removeButton.setAttribute(
+        'aria-label',
+        `Remove ${item.file.name}`
+      );
+      removeButton.title = 'Remove this video';
+
+      removeButton.style.position = 'absolute';
+      removeButton.style.top = '7px';
+      removeButton.style.right = '7px';
+      removeButton.style.width = '32px';
+      removeButton.style.height = '32px';
+      removeButton.style.padding = '0';
+      removeButton.style.border = 'none';
+      removeButton.style.borderRadius = '50%';
+      removeButton.style.background = '#642d32';
+      removeButton.style.color = '#fff';
+      removeButton.style.fontSize = '25px';
+      removeButton.style.fontWeight = '400';
+      removeButton.style.lineHeight = '30px';
+      removeButton.style.textAlign = 'center';
+      removeButton.style.cursor = 'pointer';
+      removeButton.style.zIndex = '2';
 
       removeButton.addEventListener('click', () => {
         player.pause();
@@ -191,8 +217,8 @@
       });
 
       card.append(
-        heading,
         player,
+        heading,
         details,
         removeButton
       );
@@ -201,7 +227,7 @@
     });
 
     previewHeading.textContent =
-      `${selectedVideoPreviewUrls.length} video(s) selected for upload`;
+      `Selected videos (${selectedVideoPreviewUrls.length})`;
 
     previewPanel.style.display =
       selectedVideoPreviewUrls.length ? 'block' : 'none';
@@ -212,6 +238,7 @@
     }
   }
 
+  // Keep the actual file input in sync with removed previews.
   function updateVideoInputFiles() {
     const dataTransfer = new DataTransfer();
 
@@ -222,6 +249,7 @@
     input.files = dataTransfer.files;
   }
 
+  // Clear previews and release browser memory.
   function clearVideoPreview(clearInput = false) {
     previewList.querySelectorAll('video').forEach(player => {
       player.pause();
@@ -243,6 +271,7 @@
     previewList.innerHTML = '';
   }
 
+  // When the user chooses videos.
   input.addEventListener('change', () => {
     clearVideoPreview(false);
 
@@ -276,15 +305,17 @@
     renderVideoPreviews();
 
     status.textContent =
-      `${files.length} videos selected. All are ready for preview and upload.`;
+      `${files.length} videos selected. Review them before confirming upload.`;
   });
 
+  // CLEAR ALL button.
   removePreviewButton.addEventListener('click', () => {
     clearVideoPreview(true);
 
     status.textContent =
-      'All selected videos removed. Choose videos when ready.';
+      'All selected videos cleared. Choose videos when ready.';
   });
+
 
 
   // -----------------------------------------------------
@@ -433,9 +464,9 @@
   initialiseVideoEvents();
 
   window.addEventListener('beforeunload', () => {
-    if (selectedVideoPreviewUrl) {
-      URL.revokeObjectURL(selectedVideoPreviewUrl);
-    }
+    selectedVideoPreviewUrls.forEach(item => {
+      URL.revokeObjectURL(item.url);
+    });
   });
 
   // -----------------------------------------------------
@@ -486,6 +517,9 @@
     input.disabled = true;
     videoEventSelector.disabled = true;
     removePreviewButton.disabled = true;
+    previewList.querySelectorAll('.video-remove-one').forEach(button => {
+      button.disabled = true;
+    });
 
     progress.style.display = 'block';
 
@@ -605,6 +639,10 @@
       input.disabled = false;
       videoEventSelector.disabled = false;
       removePreviewButton.disabled = false;
+      
+      previewList.querySelectorAll('.video-remove-one').forEach(button => {
+        button.disabled = false;
+      });
     }
   });
 
