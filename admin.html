@@ -71,6 +71,41 @@
     .admin-welcome p{color:#d8c8b0;font-size:13px;margin:0}
     .admin-empty{padding:16px;color:#c4b29a;font-size:13px}
     .admin-section h4{color:#e8d3a9;margin-top:24px}
+    .live-now{
+  display:inline-block;
+  padding:5px 9px;
+  border:1px solid #c8a36a;
+  color:#e8d3a9;
+  font-size:10px;
+  letter-spacing:1px;
+  white-space:nowrap;
+}
+.announcement-button{
+  min-width:92px;
+  padding:9px 12px;
+  border:1px solid #c8a36a;
+  background:#c8a36a;
+  color:#21110f;
+  font-size:10px;
+  font-weight:bold;
+  letter-spacing:1px;
+  cursor:pointer;
+}
+.announcement-button.end{
+  background:#54252a;
+  border-color:#c87870;
+  color:#ffe1d8;
+}
+.announcement-button:disabled{
+  opacity:.55;
+  cursor:wait;
+}
+.schedule-table{min-width:760px}
+.schedule-note{
+  margin:0 0 14px;
+  color:#c4b29a;
+  font-size:12px;
+}
     @media(max-width:600px){
       .admin-panel{padding:20px}
       .admin-section{padding:14px}
@@ -896,7 +931,251 @@ function renderGuestEventOptions(events) {
     wrap.appendChild(label);
   });
 }
+/* -----------------------------------------------------
+   FUNCTION SCHEDULE + LIVE ANNOUNCEMENTS
+----------------------------------------------------- */
 
+const scheduleTimes = {
+  GANESH_STHAPANA:'4:00 PM',
+  HALDI:'To be confirmed',
+  MANDAP_MUHURAT:'6:30 PM',
+  GARBA:'8:30 PM onwards',
+  GRAH_SHANTI:'10:00 AM',
+  SWA_RUCHI_BHOJAN:'12:00 PM – 2:00 PM',
+  JAAN_PRASTHAN:'3:30 PM',
+  HASTA_MELAP:'11:00 PM'
+};
+
+function isEventActive(event) {
+  const value = String(event.active).trim().toLowerCase();
+  return value === 'true' || value === '1' || value === 'yes';
+}
+
+function formatScheduleTime(value) {
+  if (value == null || value === '') return '—';
+
+  const raw = String(value).trim();
+
+  if (!raw) return '—';
+
+  if (!/^\d{4}-\d{2}-\d{2}T/.test(raw)) {
+    return raw;
+  }
+
+  const date = new Date(raw);
+
+  if (Number.isNaN(date.getTime())) return raw;
+
+  return new Intl.DateTimeFormat('en-IN',{
+    hour:'numeric',
+    minute:'2-digit',
+    hour12:true,
+    timeZone:'Asia/Kolkata'
+  }).format(date);
+}
+
+function renderFunctionSchedule(events,announcements) {
+  const target = $('eventTable');
+  target.replaceChildren();
+
+  if (!events || !events.length) {
+    target.textContent = 'No functions found.';
+    return;
+  }
+
+  const liveRows = (announcements || []).filter(a =>
+    String(a.status || '').trim().toUpperCase() === 'STARTED'
+  );
+
+  const liveEventIds = new Set(
+    liveRows.map(a => String(a.event_id))
+  );
+
+  const note = document.createElement('p');
+  note.className = 'schedule-note';
+
+  note.textContent = liveRows.length
+    ? 'A function is currently live. Starting another function will automatically end the previous announcement.'
+    : 'No function announcement is live right now. Select START when a function begins.';
+
+  target.appendChild(note);
+
+  const table = document.createElement('table');
+  table.className = 'admin-table schedule-table';
+
+  const headers = [
+    'Function',
+    'Date',
+    'Time',
+    'Venue',
+    'Live announcement'
+  ];
+
+  const thead = document.createElement('thead');
+  const hr = document.createElement('tr');
+
+  headers.forEach(label => {
+    const th = document.createElement('th');
+    th.textContent = label;
+    hr.appendChild(th);
+  });
+
+  thead.appendChild(hr);
+  table.appendChild(thead);
+
+  const tbody = document.createElement('tbody');
+
+  events.slice().sort((a,b) =>
+    Number(a.sort_order || 0) - Number(b.sort_order || 0)
+  ).forEach(event => {
+
+    const eventId = String(event.event_id || '');
+    const active = isEventActive(event);
+    const isLive = liveEventIds.has(eventId);
+
+    const tr = document.createElement('tr');
+
+    const functionCell = document.createElement('td');
+    functionCell.textContent = event.event_name || eventId;
+    tr.appendChild(functionCell);
+
+    const dateCell = document.createElement('td');
+    dateCell.textContent = formatDate(event.event_date);
+    tr.appendChild(dateCell);
+
+    const timeCell = document.createElement('td');
+
+    timeCell.textContent =
+      Object.prototype.hasOwnProperty.call(scheduleTimes,eventId)
+        ? scheduleTimes[eventId]
+        : formatScheduleTime(event.event_time);
+
+    tr.appendChild(timeCell);
+
+    const venueCell = document.createElement('td');
+    venueCell.textContent = event.venue || '—';
+    tr.appendChild(venueCell);
+
+    const liveCell = document.createElement('td');
+
+    if (isLive) {
+
+      const liveBadge = document.createElement('span');
+      liveBadge.className = 'live-now';
+      liveBadge.textContent = 'LIVE NOW';
+
+      const endButton = document.createElement('button');
+      endButton.type = 'button';
+      endButton.className = 'announcement-button end';
+      endButton.style.marginLeft = '8px';
+      endButton.textContent = 'END';
+
+      endButton.addEventListener('click',() =>
+        changeAnnouncement(event,false,endButton)
+      );
+
+      liveCell.append(liveBadge,endButton);
+
+    } else if (active) {
+
+      const startButton = document.createElement('button');
+      startButton.type = 'button';
+      startButton.className = 'announcement-button';
+      startButton.textContent = 'START';
+
+      startButton.addEventListener('click',() =>
+        changeAnnouncement(event,true,startButton)
+      );
+
+      liveCell.appendChild(startButton);
+
+    } else {
+
+      liveCell.textContent = 'Unavailable';
+
+    }
+
+    tr.appendChild(liveCell);
+    tbody.appendChild(tr);
+  });
+
+  table.appendChild(tbody);
+  target.appendChild(table);
+}
+
+function changeAnnouncement(event,shouldStart,button) {
+
+  if (!event || !event.event_id) return;
+
+  const eventName = event.event_name || 'this function';
+
+  if (shouldStart) {
+
+    const message = eventName + ' has started';
+
+    if (!window.confirm(
+      'Start the live announcement for ' + eventName + '?\n\n' +
+      'Any other currently live function announcement will automatically end.'
+    )) return;
+
+    button.disabled = true;
+    button.textContent = 'STARTING…';
+
+    postPayload({
+      action:'adminStartAnnouncement',
+      token:sessionStorage.getItem('manthanIshaAdminToken'),
+      eventId:event.event_id,
+      message:message
+    },result => {
+
+      if (!result || !result.ok) {
+        button.disabled = false;
+        button.textContent = 'START';
+
+        window.alert(
+          (result && result.error) ||
+          'Could not start the announcement.'
+        );
+        return;
+      }
+
+      $('dashStatus').textContent = message + '.';
+      loadDashboard();
+    });
+
+    return;
+  }
+
+  if (!window.confirm(
+    'End the live announcement for ' + eventName + '?'
+  )) return;
+
+  button.disabled = true;
+  button.textContent = 'ENDING…';
+
+  postPayload({
+    action:'adminEndAnnouncement',
+    token:sessionStorage.getItem('manthanIshaAdminToken'),
+    eventId:event.event_id
+  },result => {
+
+    if (!result || !result.ok) {
+      button.disabled = false;
+      button.textContent = 'END';
+
+      window.alert(
+        (result && result.error) ||
+        'Could not end the announcement.'
+      );
+      return;
+    }
+
+    $('dashStatus').textContent =
+      eventName + ' announcement ended.';
+
+    loadDashboard();
+  });
+}
 /* -----------------------------------------------------
    LOAD DASHBOARD
 ----------------------------------------------------- */
@@ -947,21 +1226,7 @@ function loadDashboard() {
     renderGuestEventOptions(events);
     renderGuestTable(guests);
 
-    renderTable(
-      'eventTable',
-      events.map(e => ({
-        ...e,
-        event_date:formatDate(e.event_date),
-        active:String(e.active).toLowerCase() === 'true' ? 'Yes' : 'No'
-      })),
-      [
-        ['Function','event_name'],
-        ['Date','event_date'],
-        ['Time','event_time'],
-        ['Venue','venue'],
-        ['Active','active']
-      ]
-    );
+    renderFunctionSchedule(events,announcements);
 
     renderRsvpTable(guests,events,rsvps,guestEvents);
     renderMediaManagement(uploads,videos);
