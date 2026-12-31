@@ -77,8 +77,10 @@
     uploadSection.querySelector('#wedding-video-event');
 
 
+
   // -----------------------------------------------------
   // MULTIPLE VIDEO PREVIEWS BEFORE UPLOAD
+  // WITH INDIVIDUAL REMOVAL
   // -----------------------------------------------------
 
   let selectedVideoPreviewUrls = [];
@@ -121,11 +123,114 @@
     uploadButton.insertAdjacentElement('beforebegin', previewPanel);
   }
 
-  function clearVideoPreview(clearInput = false) {
+  function renderVideoPreviews() {
     previewList.innerHTML = '';
 
-    selectedVideoPreviewUrls.forEach(url => {
-      URL.revokeObjectURL(url);
+    selectedVideoPreviewUrls.forEach((item, index) => {
+      const card = document.createElement('div');
+
+      card.style.padding = '12px';
+      card.style.border = '1px solid rgba(200,163,106,.25)';
+      card.style.borderRadius = '10px';
+      card.style.background = 'rgba(0,0,0,.2)';
+
+      const heading = document.createElement('p');
+
+      heading.textContent =
+        `Video ${index + 1} of ${selectedVideoPreviewUrls.length}: ${item.file.name}`;
+
+      heading.style.margin = '0 0 10px';
+      heading.style.overflowWrap = 'anywhere';
+      heading.style.fontWeight = '600';
+
+      const player = document.createElement('video');
+
+      player.controls = true;
+      player.playsInline = true;
+      player.preload = 'metadata';
+      player.src = item.url;
+
+      player.style.display = 'block';
+      player.style.width = '100%';
+      player.style.maxHeight = '360px';
+      player.style.aspectRatio = '16 / 9';
+      player.style.objectFit = 'contain';
+      player.style.background = '#100b0a';
+      player.style.borderRadius = '8px';
+
+      const details = document.createElement('p');
+
+      details.className = 'tiny';
+      details.textContent =
+        `File size: ${(item.file.size / (1024 * 1024)).toFixed(2)} MB`;
+
+      details.style.margin = '8px 0';
+
+      const removeButton = document.createElement('button');
+
+      removeButton.type = 'button';
+      removeButton.className = 'gold-button';
+      removeButton.textContent = 'REMOVE THIS VIDEO';
+      removeButton.style.marginTop = '6px';
+
+      removeButton.addEventListener('click', () => {
+        player.pause();
+        player.removeAttribute('src');
+        player.load();
+
+        URL.revokeObjectURL(item.url);
+
+        selectedVideoPreviewUrls.splice(index, 1);
+
+        updateVideoInputFiles();
+        renderVideoPreviews();
+
+        status.textContent =
+          `${item.file.name} removed. ` +
+          `${selectedVideoPreviewUrls.length} video(s) remaining.`;
+      });
+
+      card.append(
+        heading,
+        player,
+        details,
+        removeButton
+      );
+
+      previewList.appendChild(card);
+    });
+
+    previewHeading.textContent =
+      `${selectedVideoPreviewUrls.length} video(s) selected for upload`;
+
+    previewPanel.style.display =
+      selectedVideoPreviewUrls.length ? 'block' : 'none';
+
+    if (!selectedVideoPreviewUrls.length) {
+      status.textContent =
+        'All selected videos removed. Choose videos when ready.';
+    }
+  }
+
+  function updateVideoInputFiles() {
+    const dataTransfer = new DataTransfer();
+
+    selectedVideoPreviewUrls.forEach(item => {
+      dataTransfer.items.add(item.file);
+    });
+
+    input.files = dataTransfer.files;
+  }
+
+  function clearVideoPreview(clearInput = false) {
+    previewList.querySelectorAll('video').forEach(player => {
+      player.pause();
+      player.removeAttribute('src');
+      player.load();
+    });
+
+    selectedVideoPreviewUrls.forEach(item => {
+      URL.revokeObjectURL(item.url);
     });
 
     selectedVideoPreviewUrls = [];
@@ -135,6 +240,7 @@
     }
 
     previewPanel.style.display = 'none';
+    previewList.innerHTML = '';
   }
 
   input.addEventListener('change', () => {
@@ -146,7 +252,9 @@
 
     for (const file of files) {
       if (!file.type || !file.type.startsWith('video/')) {
-        status.textContent = 'Please select only valid video files.';
+        status.textContent =
+          'Please select only valid video files.';
+
         input.value = '';
         return;
       }
@@ -160,58 +268,15 @@
       }
     }
 
-    files.forEach((file, index) => {
-      const objectUrl = URL.createObjectURL(file);
-      selectedVideoPreviewUrls.push(objectUrl);
+    selectedVideoPreviewUrls = files.map(file => ({
+      file,
+      url: URL.createObjectURL(file)
+    }));
 
-      const card = document.createElement('div');
-
-      card.style.padding = '12px';
-      card.style.border = '1px solid rgba(200,163,106,.25)';
-      card.style.borderRadius = '10px';
-      card.style.background = 'rgba(0,0,0,.2)';
-
-      const heading = document.createElement('p');
-      heading.textContent =
-        `Video ${index + 1} of ${files.length}: ${file.name}`;
-
-      heading.style.margin = '0 0 10px';
-      heading.style.overflowWrap = 'anywhere';
-      heading.style.fontWeight = '600';
-
-      const player = document.createElement('video');
-
-      player.controls = true;
-      player.playsInline = true;
-      player.preload = 'metadata';
-      player.src = objectUrl;
-
-      player.style.display = 'block';
-      player.style.width = '100%';
-      player.style.maxHeight = '360px';
-      player.style.aspectRatio = '16 / 9';
-      player.style.objectFit = 'contain';
-      player.style.background = '#100b0a';
-      player.style.borderRadius = '8px';
-
-      const details = document.createElement('p');
-      details.className = 'tiny';
-      details.textContent =
-        `File size: ${(file.size / (1024 * 1024)).toFixed(2)} MB`;
-
-      details.style.margin = '8px 0 0';
-
-      card.append(heading, player, details);
-      previewList.appendChild(card);
-    });
-
-    previewHeading.textContent =
-      `${files.length} video(s) selected for upload`;
-
-    previewPanel.style.display = 'block';
+    renderVideoPreviews();
 
     status.textContent =
-      `${files.length} videos selected. All videos are ready for preview and upload.`;
+      `${files.length} videos selected. All are ready for preview and upload.`;
   });
 
   removePreviewButton.addEventListener('click', () => {
@@ -220,6 +285,7 @@
     status.textContent =
       'All selected videos removed. Choose videos when ready.';
   });
+
 
   // -----------------------------------------------------
   // WEDDING FUNCTION DROPDOWN
