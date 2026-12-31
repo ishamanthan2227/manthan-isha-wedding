@@ -322,19 +322,89 @@
     });
   }
 
+
   // -----------------------------------------------------
-  // LOAD PUBLIC VIDEOS
+  // LOAD PUBLIC VIDEOS - JSONP GET
   // -----------------------------------------------------
 
   function loadPublicVideos() {
-    return post({
-      action: 'videoList'
-    }).then(result => {
-      return Array.isArray(result.videos)
-        ? result.videos
-        : [];
+    return new Promise((resolve, reject) => {
+      if (!apiUrl) {
+        reject(new Error('Wedding video service is not connected.'));
+        return;
+      }
+
+      const callbackName =
+        'weddingVideoListCallback_' +
+        Date.now() + '_' +
+        Math.floor(Math.random() * 100000);
+
+      const script = document.createElement('script');
+
+      let settled = false;
+
+      const cleanup = () => {
+        clearTimeout(timeout);
+        script.remove();
+
+        try {
+          delete window[callbackName];
+        } catch (error) {
+          window[callbackName] = undefined;
+        }
+      };
+
+      const finish = (callback, value) => {
+        if (settled) return;
+
+        settled = true;
+        cleanup();
+        callback(value);
+      };
+
+      const timeout = setTimeout(() => {
+        finish(
+          reject,
+          new Error('Video gallery request timed out.')
+        );
+      }, 20000);
+
+      window[callbackName] = data => {
+        if (
+          !data ||
+          data.ok !== true ||
+          !Array.isArray(data.videos)
+        ) {
+          finish(
+            reject,
+            new Error('Invalid video gallery response.')
+          );
+          return;
+        }
+
+        finish(resolve, data.videos);
+      };
+
+      script.onerror = () => {
+        finish(
+          reject,
+          new Error('Could not connect to the video gallery.')
+        );
+      };
+
+      const separator = apiUrl.includes('?') ? '&' : '?';
+
+      script.src =
+        apiUrl +
+        separator +
+        'action=videoList' +
+        '&callback=' + encodeURIComponent(callbackName) +
+        '&_=' + Date.now();
+
+      document.head.appendChild(script);
     });
   }
+
 
   // -----------------------------------------------------
   // EVENT SELECTOR
