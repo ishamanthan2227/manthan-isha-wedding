@@ -792,9 +792,10 @@
 
     media.style.position = 'relative';
     media.style.width = '100%';
-    media.style.aspectRatio = '16 / 9';
-    media.style.overflow = 'hidden';
-    media.style.background = '#252019';
+    media.style.aspectRatio = 'auto';
+    media.style.minHeight = '220px';
+    media.style.overflow = 'visible';
+    media.style.background = '#100b0a';
 
     const thumbnailUrl = getThumbnailUrl(video);
 
@@ -840,13 +841,15 @@
     player.allow = 'autoplay; encrypted-media; fullscreen';
     player.allowFullscreen = true;
 
-    player.style.position = 'absolute';
-    player.style.inset = '0';
-    player.style.width = '100%';
-    player.style.height = '100%';
-    player.style.border = '0';
+    player.style.position = 'relative';
     player.style.display = 'none';
-
+    player.style.width = '100%';
+    player.style.height = 'auto';
+    player.style.aspectRatio = '16 / 9';
+    player.style.minHeight = '220px';
+    player.style.border = '0';
+    player.style.background = '#100b0a';
+    
     const openPlayer = () => {
       if (!video.fileId) return;
 
