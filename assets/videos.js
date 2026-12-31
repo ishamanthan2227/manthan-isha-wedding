@@ -456,6 +456,7 @@
               action: 'videoThumbnail',
               fileId: completion.fileId,
               eventId,
+              thumbnailKey: completion.thumbnailKey,
               thumbnailBase64
             });
 
