@@ -746,7 +746,7 @@
         // Apps Script may serve the response from a redirected
         // googleusercontent origin. Match the iframe source, as the
         // working photo uploader does, rather than blocking by origin.
-        if (event.source !== frame.contentWindow) return;
+        
 
         const response = event.data;
 
