@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -5,14 +6,15 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Host Dashboard — Manthan & Isha</title>
   <link rel="stylesheet" href="assets/styles.css">
+
   <style>
-    .admin-wrap{max-width:1100px;margin:auto;text-align:left}
+    .admin-wrap{max-width:1200px;margin:auto;text-align:left}
     .admin-panel{max-width:520px;margin:30px auto;padding:28px;border:1px solid #c8a36a77;background:#ffffff08}
     .admin-panel input{display:block;width:100%;margin-top:8px;padding:13px;background:#f5ead8;color:#21110f;border:0}
     .admin-actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-    .admin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:28px 0}
+    .admin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:14px;margin:25px 0}
     .admin-stat,.admin-section{border:1px solid #c8a36a66;background:#ffffff08;padding:20px}
-    .admin-stat strong{display:block;font:42px Georgia,serif;color:#e8d3a9}
+    .admin-stat strong{display:block;font:40px Georgia,serif;color:#e8d3a9}
     .admin-stat span,.admin-muted{font-size:11px;color:#c4b29a;letter-spacing:1px}
     .admin-section{margin:18px 0;overflow:auto}
     .admin-section h3{font:30px Georgia,serif;color:#e8d3a9;margin:0 0 12px}
@@ -32,332 +34,676 @@
     .row-actions button,.row-actions a{font-size:9px;padding:8px 10px;min-height:34px;margin:0}
     .danger-button{border:1px solid #c87870;background:#54252a;color:#ffe1d8;cursor:pointer}
     #dashboard{display:none}
-    @media(max-width:600px){.admin-panel{padding:20px}.admin-section{padding:14px}}
+
+    /* DASHBOARD NAVIGATION */
+    .admin-topbar{
+      display:flex;justify-content:space-between;align-items:center;
+      gap:15px;flex-wrap:wrap;margin:20px 0;
+    }
+    .admin-tabs{
+      display:flex;gap:8px;flex-wrap:wrap;
+      border-bottom:1px solid #c8a36a66;padding-bottom:12px;margin:24px 0;
+    }
+    .admin-tab{
+      background:transparent;color:#e8d3a9;
+      border:1px solid #c8a36a66;padding:12px 18px;
+      cursor:pointer;font-size:11px;letter-spacing:1px;
+      transition:.2s;
+    }
+    .admin-tab:hover,.admin-tab.active{
+      background:#c8a36a;color:#21110f;border-color:#c8a36a;
+    }
+    .admin-tab-panel{display:none}
+    .admin-tab-panel.active{display:block}
+    .admin-search{
+      width:100%;max-width:380px;box-sizing:border-box;
+      padding:12px;background:#f5ead8;color:#21110f;
+      border:1px solid #c8a36a66;margin:8px 0 18px;
+    }
+    .admin-welcome{
+      border:1px solid #c8a36a66;
+      background:linear-gradient(120deg,#421b20,#21110f);
+      padding:24px;margin:18px 0;
+    }
+    .admin-welcome h3{
+      font:30px Georgia,serif;color:#e8d3a9;margin:0 0 8px;
+    }
+    .admin-welcome p{color:#d8c8b0;font-size:13px;margin:0}
+    .admin-empty{padding:16px;color:#c4b29a;font-size:13px}
+    .admin-section h4{color:#e8d3a9;margin-top:24px}
+    @media(max-width:600px){
+      .admin-panel{padding:20px}
+      .admin-section{padding:14px}
+      .admin-tab{flex:1 1 42%;padding:12px 8px}
+      .admin-stat strong{font-size:32px}
+      .admin-topbar{align-items:flex-start}
+    }
   </style>
 </head>
+
 <body>
-  <main class="rsvp section-pad" style="min-height:100vh;padding-top:7vh">
-    <div class="admin-wrap">
-      <p class="eyebrow">PRIVATE HOST AREA</p>
-      <h2>Wedding<br><em>Dashboard</em></h2>
-      <section id="loginPanel" class="admin-panel">
-        <p>Sign in with your private host password.</p>
-        <label class="field">Admin password
-          <input id="password" type="password" autocomplete="current-password">
-        </label>
-        <button class="gold-button" id="login" type="button">CONTINUE</button>
-        <p id="status" class="status" role="status"></p>
-      </section>
+<main class="rsvp section-pad" style="min-height:100vh;padding-top:7vh">
+<div class="admin-wrap">
 
-      <section id="dashboard">
-        <div class="admin-actions">
-          <p class="admin-muted">MANthan & ISHA · HOST OVERVIEW</p>
-          <button class="outline-button" id="refresh" type="button">REFRESH DATA</button>
-          <button class="outline-button" id="logout" type="button">LOG OUT</button>
-        </div>
+  <p class="eyebrow">PRIVATE HOST AREA</p>
+  <h2>Wedding<br><em>Dashboard</em></h2>
+
+  <!-- LOGIN -->
+  <section id="loginPanel" class="admin-panel">
+    <p>Sign in with your private host password.</p>
+    <label class="field">Admin password
+      <input id="password" type="password" autocomplete="current-password">
+    </label>
+    <button class="gold-button" id="login" type="button">CONTINUE</button>
+    <p id="status" class="status" role="status"></p>
+  </section>
+
+  <!-- DASHBOARD -->
+  <section id="dashboard">
+
+    <div class="admin-topbar">
+      <div>
+        <p class="admin-muted">MANTHAN & ISHA · HOST CONTROL CENTRE</p>
         <p id="dashStatus" class="status" role="status">Loading wedding data…</p>
-        <div class="admin-grid">
-          <div class="admin-stat"><strong id="guestCount">—</strong><span>FAMILIES</span></div>
-          <div class="admin-stat"><strong id="eventCount">—</strong><span>FUNCTIONS</span></div>
-          <div class="admin-stat"><strong id="rsvpCount">—</strong><span>RSVP ENTRIES</span></div>
-          <div class="admin-stat"><strong id="photoCount">—</strong><span>PHOTOS UPLOADED</span></div>
-        </div>
-        <section class="admin-section" id="guestManager">
-          <h3>Add a Family Invitation</h3>
-          <p class="admin-muted">Create a family record, choose the celebrations they are invited to, and generate their personal invitation link.</p>
-          <div class="guest-form-grid">
-            <label>Family name<input id="newFamily" type="text" placeholder="e.g. Patel Family" required></label>
-            <label>Contact person<input id="newContact" type="text" placeholder="e.g. Ramesh Patel" required></label>
-            <label>Mobile number<input id="newPhone" type="tel" placeholder="Optional"></label>
-            <label>Notes<input id="newNotes" type="text" placeholder="Optional notes"></label>
-          </div>
-          <p class="admin-muted" style="margin-top:18px">SELECT INVITED FUNCTIONS</p>
-          <div id="guestEventOptions" class="event-checks">Loading functions…</div>
-          <div class="admin-actions">
-            <button class="gold-button" id="createGuest" type="button">CREATE INVITATION</button>
-            <span id="guestCreateStatus" class="status" role="status"></span>
-          </div>
-          <div id="newGuestResult" aria-live="polite"></div>
-        </section>
-        <section class="admin-section">
-          <h3>Guest List</h3>
-          <div id="guestTable" class="admin-muted">No data loaded.</div>
-        </section>
-        <section class="admin-section">
-          <h3>Function Schedule</h3>
-          <div id="eventTable" class="admin-muted">No data loaded.</div>
-        </section>
-        <section class="admin-section">
-          <h3>RSVP by Guest &amp; Function</h3>
-          <div id="rsvpTable" class="admin-muted">No data loaded.</div>
-        </section>
-        <section class="admin-section">
-          <h3>Media Management</h3>
-          <p class="admin-muted">
-            Manage wedding photos and videos. Public media appears in the wedding gallery.
-            Hidden media is accessible only to the hosts.
-          </p>
-
-          <h4 style="color:#e8d3a9;margin-top:24px">PUBLIC MEDIA</h4>
-          <div id="publicMedia" class="admin-muted">No data loaded.</div>
-
-          <h4 style="color:#e8d3a9;margin-top:30px">HIDDEN MEDIA</h4>
-          <div id="hiddenMedia" class="admin-muted">No hidden media.</div>
-        </section>
-        <section class="admin-section">
-          <h3>Announcements</h3>
-          <div id="announcementTable" class="admin-muted">No data loaded.</div>
-        </section>
-      </section>
-      <p><a href="index.html">← Return to website</a></p>
+      </div>
+      <div class="admin-actions">
+        <button class="outline-button" id="refresh" type="button">REFRESH</button>
+        <button class="outline-button" id="logout" type="button">LOG OUT</button>
+      </div>
     </div>
-  </main>
 
-  <iframe id="admin-api-frame" name="admin-api-frame" title="Backend response" hidden></iframe>
-  <script src="assets/config.js"></script>
-  <script>
-    const $ = id => document.getElementById(id);
-    const apiUrl = window.WEDDING_CONFIG && window.WEDDING_CONFIG.apiUrl;
-    let pendingAction = null;
-    let requestTimer = null;
+    <!-- NAVIGATION -->
+    <nav class="admin-tabs" aria-label="Dashboard sections">
+      <button class="admin-tab active" data-tab="overview" type="button">OVERVIEW</button>
+      <button class="admin-tab" data-tab="guests" type="button">GUESTS</button>
+      <button class="admin-tab" data-tab="rsvps" type="button">RSVPS</button>
+      <button class="admin-tab" data-tab="media" type="button">MEDIA</button>
+      <button class="admin-tab" data-tab="announcements" type="button">ANNOUNCEMENTS</button>
+    </nav>
 
-    function postPayload(payload, callback) {
-      if (!apiUrl) { callback({ok:false,error:'Wedding backend is not configured.'}); return; }
-      if (pendingAction) { callback({ok:false,error:'A request is already in progress.'}); return; }
-      pendingAction = callback;
-      const form = document.createElement('form');
-      form.method = 'POST';
-      form.action = apiUrl;
-      form.target = 'admin-api-frame';
-      form.hidden = true;
-      const field = document.createElement('input');
-      field.name = 'payload';
-      field.value = JSON.stringify(payload);
-      form.appendChild(field);
-      document.body.appendChild(form);
-      requestTimer = setTimeout(() => {
-        const cb = pendingAction;
-        pendingAction = null;
-        form.remove();
-        if (cb) cb({ok:false,error:'The server did not respond. Please try again.'});
-      }, 25000);
-      window.__adminForm = form;
-      form.submit();
-    }
+    <!-- OVERVIEW -->
+    <div class="admin-tab-panel active" id="tab-overview">
 
-    window.addEventListener('message', event => {
-      if (!event.data || typeof event.data !== 'object' || !pendingAction) return;
-      clearTimeout(requestTimer);
-      const callback = pendingAction;
-      pendingAction = null;
-      if (window.__adminForm) { window.__adminForm.remove(); window.__adminForm = null; }
-      callback(event.data);
+      <div class="admin-welcome">
+        <h3>Welcome, Hosts</h3>
+        <p>Manage your wedding invitations, guest responses, memories and announcements from one place.</p>
+      </div>
+
+      <div class="admin-grid">
+        <div class="admin-stat">
+          <strong id="guestCount">—</strong>
+          <span>FAMILIES</span>
+        </div>
+        <div class="admin-stat">
+          <strong id="eventCount">—</strong>
+          <span>FUNCTIONS</span>
+        </div>
+        <div class="admin-stat">
+          <strong id="rsvpCount">—</strong>
+          <span>RSVP ENTRIES</span>
+        </div>
+        <div class="admin-stat">
+          <strong id="photoCount">—</strong>
+          <span>PHOTOS</span>
+        </div>
+        <div class="admin-stat">
+          <strong id="videoCount">—</strong>
+          <span>VIDEOS</span>
+        </div>
+      </div>
+
+      <section class="admin-section">
+        <h3>Function Schedule</h3>
+        <div id="eventTable" class="admin-muted">No data loaded.</div>
+      </section>
+
+    </div>
+
+    <!-- GUESTS -->
+    <div class="admin-tab-panel" id="tab-guests">
+
+      <section class="admin-section" id="guestManager">
+        <h3>Add a Family Invitation</h3>
+        <p class="admin-muted">
+          Create a family record, choose the celebrations they are invited to,
+          and generate their personal invitation link.
+        </p>
+
+        <div class="guest-form-grid">
+          <label>Family name
+            <input id="newFamily" type="text" placeholder="e.g. Patel Family">
+          </label>
+          <label>Contact person
+            <input id="newContact" type="text" placeholder="e.g. Ramesh Patel">
+          </label>
+          <label>Mobile number
+            <input id="newPhone" type="tel" placeholder="Optional">
+          </label>
+          <label>Notes
+            <input id="newNotes" type="text" placeholder="Optional notes">
+          </label>
+        </div>
+
+        <p class="admin-muted" style="margin-top:18px">SELECT INVITED FUNCTIONS</p>
+        <div id="guestEventOptions" class="event-checks">Loading functions…</div>
+
+        <div class="admin-actions">
+          <button class="gold-button" id="createGuest" type="button">CREATE INVITATION</button>
+          <span id="guestCreateStatus" class="status" role="status"></span>
+        </div>
+
+        <div id="newGuestResult" aria-live="polite"></div>
+      </section>
+
+      <section class="admin-section">
+        <h3>Guest List</h3>
+        <input
+          id="guestSearch"
+          class="admin-search"
+          type="search"
+          placeholder="Search family, contact, phone or invitation code…"
+          aria-label="Search guest list">
+        <div id="guestTable" class="admin-muted">No data loaded.</div>
+      </section>
+
+    </div>
+
+    <!-- RSVPS -->
+    <div class="admin-tab-panel" id="tab-rsvps">
+      <section class="admin-section">
+        <h3>RSVP by Guest &amp; Function</h3>
+        <p class="admin-muted">
+          Shows the latest response for each invited family and function.
+          A dash means not invited; zero means invited but not attending
+          or no response received.
+        </p>
+        <div id="rsvpTable" class="admin-muted">No data loaded.</div>
+      </section>
+    </div>
+
+    <!-- MEDIA -->
+    <div class="admin-tab-panel" id="tab-media">
+      <section class="admin-section">
+        <h3>Media Management</h3>
+        <p class="admin-muted">
+          Manage wedding photos and videos. Public media appears in the wedding gallery.
+          Hidden media is accessible only to the hosts.
+        </p>
+
+        <h4>PUBLIC MEDIA</h4>
+        <div id="publicMedia" class="admin-muted">No data loaded.</div>
+
+        <h4>HIDDEN MEDIA</h4>
+        <div id="hiddenMedia" class="admin-muted">No hidden media.</div>
+      </section>
+    </div>
+
+    <!-- ANNOUNCEMENTS -->
+    <div class="admin-tab-panel" id="tab-announcements">
+      <section class="admin-section">
+        <h3>Announcements</h3>
+        <p class="admin-muted">
+          View the announcement history for your wedding functions.
+        </p>
+        <div id="announcementTable" class="admin-muted">No data loaded.</div>
+      </section>
+    </div>
+
+  </section>
+
+  <p><a href="index.html">← Return to website</a></p>
+
+</div>
+</main>
+
+<iframe id="admin-api-frame" name="admin-api-frame" title="Backend response" hidden></iframe>
+
+<script src="assets/config.js"></script>
+
+<script>
+const $ = id => document.getElementById(id);
+const apiUrl = window.WEDDING_CONFIG && window.WEDDING_CONFIG.apiUrl;
+
+let pendingAction = null;
+let requestTimer = null;
+let dashboardData = null;
+
+/* -----------------------------------------------------
+   TAB NAVIGATION
+----------------------------------------------------- */
+
+document.querySelectorAll('.admin-tab').forEach(button => {
+  button.addEventListener('click', () => {
+    const tab = button.dataset.tab;
+
+    document.querySelectorAll('.admin-tab').forEach(item => {
+      item.classList.toggle('active', item === button);
     });
 
-    function renderTable(target, rows, columns) {
-      if (!rows || !rows.length) { $(target).textContent = 'No records yet.'; return; }
-      const table = document.createElement('table');
-      table.className = 'admin-table';
-      const head = document.createElement('thead');
-      const hr = document.createElement('tr');
-      columns.forEach(([label]) => { const th=document.createElement('th'); th.textContent=label; hr.appendChild(th); });
-      head.appendChild(hr); table.appendChild(head);
-      const body = document.createElement('tbody');
-      rows.forEach(row => {
-        const tr=document.createElement('tr');
-        columns.forEach(([,key]) => { const td=document.createElement('td'); td.textContent=row[key] == null ? '' : String(row[key]); tr.appendChild(td); });
-        body.appendChild(tr);
-      });
-      table.appendChild(body); $(target).replaceChildren(table);
-    }
+    document.querySelectorAll('.admin-tab-panel').forEach(panel => {
+      panel.classList.toggle('active', panel.id === 'tab-' + tab);
+    });
+  });
+});
 
-    function invitationUrl(code) {
-      return 'https://ishamanthan2227.github.io/manthan-isha-wedding/?g=' + encodeURIComponent(code || '');
-    }
+function showDashboardTab(tabName) {
+  const button = document.querySelector('.admin-tab[data-tab="' + tabName + '"]');
+  if (button) button.click();
+}
 
-    function renderGuestTable(rows) {
-      const target=$('guestTable');
-      if(!rows||!rows.length){target.textContent='No records yet.';return;}
-      const table=document.createElement('table');table.className='admin-table';
-      const headers=['Family','Contact','Phone','Invitation code','Personal link','Actions'];
-      const thead=document.createElement('thead'),hr=document.createElement('tr');
-      headers.forEach(h=>{const th=document.createElement('th');th.textContent=h;hr.appendChild(th);});
-      thead.appendChild(hr);table.appendChild(thead);
-      const body=document.createElement('tbody');
-      rows.forEach(g=>{
-        const tr=document.createElement('tr');
-        [g.family_name,g.contact_name,g.phone,g.guest_code].forEach(value=>{
-          const td=document.createElement('td');td.textContent=value==null?'':String(value);tr.appendChild(td);
-        });
-        const url=invitationUrl(g.guest_code);
-        const linkCell=document.createElement('td'),link=document.createElement('a');
-        link.className='guest-link';link.href=url;link.target='_blank';link.rel='noopener';link.textContent='Open invitation';linkCell.appendChild(link);tr.appendChild(linkCell);
-        const actions=document.createElement('td'),wrap=document.createElement('div');wrap.className='row-actions';
-        const copy=document.createElement('button');copy.className='outline-button';copy.type='button';copy.textContent='COPY LINK';
-        copy.addEventListener('click',async()=>{
-          try{await navigator.clipboard.writeText(url);copy.textContent='COPIED';}
-          catch(e){window.prompt('Copy this invitation link:',url);}
-        });
-        const share=document.createElement('a');share.className='outline-button';share.textContent='WHATSAPP';share.target='_blank';share.rel='noopener';
-        share.href='https://wa.me/?text='+encodeURIComponent('Dear '+(g.contact_name||g.family_name)+',\nYou are warmly invited to celebrate with Manthan & Isha. Please open your personal invitation and submit your RSVP here: '+url);
-        const del=document.createElement('button');del.className='danger-button';del.type='button';del.textContent='DELETE';
-        del.addEventListener('click',()=>{
-          if(!window.confirm('Permanently delete the invitation for '+(g.family_name||'this family')+'? Their guest record, function assignments, and all RSVP history will be permanently deleted. This cannot be undone.'))return;
-          del.disabled=true;del.textContent='DELETING…';
-          postPayload({action:'adminDeleteGuest',token:sessionStorage.getItem('manthanIshaAdminToken'),guestCode:g.guest_code},result=>{
-            if(!result||!result.ok){del.disabled=false;del.textContent='DELETE';window.alert((result&&result.error)||'Could not delete this guest.');return;}
-            loadDashboard();
-          });
-        });
-        wrap.append(copy,share,del);actions.appendChild(wrap);tr.appendChild(actions);body.appendChild(tr);
-      });
-      table.appendChild(body);target.replaceChildren(table);
-    }
+/* -----------------------------------------------------
+   BACKEND REQUEST
+----------------------------------------------------- */
 
-    function formatDate(value) {
-      if(!value)return '';
-      const date=new Date(value);
-      if(Number.isNaN(date.getTime()))return String(value);
-      return new Intl.DateTimeFormat('en-IN',{day:'2-digit',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}).format(date);
-    }
+function postPayload(payload, callback) {
+  if (!apiUrl) {
+    callback({ok:false,error:'Wedding backend is not configured.'});
+    return;
+  }
 
-    function latestRsvpsByGuestAndEvent(rows) {
-      const latest = new Map();
+  if (pendingAction) {
+    callback({ok:false,error:'A request is already in progress. Please wait.'});
+    return;
+  }
 
-      (rows || []).forEach((r, index) => {
-        const guestCode = String(r.guest_code || '').trim().toUpperCase();
-        const eventId = String(r.event_id || '').trim();
-        const key = guestCode && eventId
-          ? guestCode + '::' + eventId
-          : 'unkeyed::' + index;
+  pendingAction = callback;
 
-        const previous = latest.get(key);
-        const currentTime = Date.parse(r.timestamp) || 0;
-        const previousTime = previous ? (Date.parse(previous.timestamp) || 0) : -1;
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = apiUrl;
+  form.target = 'admin-api-frame';
+  form.hidden = true;
 
-        if (!previous || currentTime >= previousTime) {
-          latest.set(key, r);
+  const field = document.createElement('input');
+  field.name = 'payload';
+  field.value = JSON.stringify(payload);
+  form.appendChild(field);
+  document.body.appendChild(form);
+
+  requestTimer = setTimeout(() => {
+    const cb = pendingAction;
+    pendingAction = null;
+    form.remove();
+    window.__adminForm = null;
+    if (cb) cb({ok:false,error:'The server did not respond. Please try again.'});
+  }, 25000);
+
+  window.__adminForm = form;
+  form.submit();
+}
+
+window.addEventListener('message', event => {
+  if (!event.data || typeof event.data !== 'object' || !pendingAction) return;
+
+  clearTimeout(requestTimer);
+
+  const callback = pendingAction;
+  pendingAction = null;
+
+  if (window.__adminForm) {
+    window.__adminForm.remove();
+    window.__adminForm = null;
+  }
+
+  callback(event.data);
+});
+
+/* -----------------------------------------------------
+   GENERIC TABLE
+----------------------------------------------------- */
+
+function renderTable(target, rows, columns) {
+  const element = $(target);
+
+  if (!rows || !rows.length) {
+    element.textContent = 'No records yet.';
+    return;
+  }
+
+  const table = document.createElement('table');
+  table.className = 'admin-table';
+
+  const head = document.createElement('thead');
+  const hr = document.createElement('tr');
+
+  columns.forEach(([label]) => {
+    const th = document.createElement('th');
+    th.textContent = label;
+    hr.appendChild(th);
+  });
+
+  head.appendChild(hr);
+  table.appendChild(head);
+
+  const body = document.createElement('tbody');
+
+  rows.forEach(row => {
+    const tr = document.createElement('tr');
+
+    columns.forEach(([,key]) => {
+      const td = document.createElement('td');
+      td.textContent = row[key] == null ? '' : String(row[key]);
+      tr.appendChild(td);
+    });
+
+    body.appendChild(tr);
+  });
+
+  table.appendChild(body);
+  element.replaceChildren(table);
+}
+
+/* -----------------------------------------------------
+   INVITATION LINKS
+----------------------------------------------------- */
+
+function invitationUrl(code) {
+  return 'https://ishamanthan2227.github.io/manthan-isha-wedding/?g=' +
+    encodeURIComponent(code || '');
+}
+
+/* -----------------------------------------------------
+   GUEST TABLE + SEARCH
+----------------------------------------------------- */
+
+function renderGuestTable(rows) {
+  const target = $('guestTable');
+  target.replaceChildren();
+
+  if (!rows || !rows.length) {
+    target.textContent = 'No records yet.';
+    return;
+  }
+
+  const table = document.createElement('table');
+  table.className = 'admin-table';
+
+  const headers = [
+    'Family','Contact','Phone','Invitation code','Personal link','Actions'
+  ];
+
+  const thead = document.createElement('thead');
+  const hr = document.createElement('tr');
+
+  headers.forEach(h => {
+    const th = document.createElement('th');
+    th.textContent = h;
+    hr.appendChild(th);
+  });
+
+  thead.appendChild(hr);
+  table.appendChild(thead);
+
+  const body = document.createElement('tbody');
+
+  rows.forEach(g => {
+    const tr = document.createElement('tr');
+
+    [g.family_name,g.contact_name,g.phone,g.guest_code].forEach(value => {
+      const td = document.createElement('td');
+      td.textContent = value == null ? '' : String(value);
+      tr.appendChild(td);
+    });
+
+    const url = invitationUrl(g.guest_code);
+
+    const linkCell = document.createElement('td');
+    const link = document.createElement('a');
+    link.className = 'guest-link';
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = 'Open invitation';
+    linkCell.appendChild(link);
+    tr.appendChild(linkCell);
+
+    const actions = document.createElement('td');
+    const wrap = document.createElement('div');
+    wrap.className = 'row-actions';
+
+    const copy = document.createElement('button');
+    copy.className = 'outline-button';
+    copy.type = 'button';
+    copy.textContent = 'COPY LINK';
+
+    copy.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(url);
+        copy.textContent = 'COPIED';
+      } catch(e) {
+        window.prompt('Copy this invitation link:',url);
+      }
+    });
+
+    const share = document.createElement('a');
+    share.className = 'outline-button';
+    share.textContent = 'WHATSAPP';
+    share.target = '_blank';
+    share.rel = 'noopener';
+
+    share.href = 'https://wa.me/?text=' + encodeURIComponent(
+      'Dear ' + (g.contact_name || g.family_name) +
+      ',\nYou are warmly invited to celebrate with Manthan & Isha. ' +
+      'Please open your personal invitation and submit your RSVP here: ' + url
+    );
+
+    const del = document.createElement('button');
+    del.className = 'danger-button';
+    del.type = 'button';
+    del.textContent = 'DELETE';
+
+    del.addEventListener('click', () => {
+      if (!window.confirm(
+        'Permanently delete the invitation for ' +
+        (g.family_name || 'this family') +
+        '? Their guest record, function assignments, and all RSVP history ' +
+        'will be permanently deleted. This cannot be undone.'
+      )) return;
+
+      del.disabled = true;
+      del.textContent = 'DELETING…';
+
+      postPayload({
+        action:'adminDeleteGuest',
+        token:sessionStorage.getItem('manthanIshaAdminToken'),
+        guestCode:g.guest_code
+      },result => {
+        if (!result || !result.ok) {
+          del.disabled = false;
+          del.textContent = 'DELETE';
+          window.alert((result && result.error) || 'Could not delete this guest.');
+          return;
         }
+        loadDashboard();
       });
+    });
 
-      return Array.from(latest.values()).sort((a, b) =>
-        (Date.parse(b.timestamp) || 0) - (Date.parse(a.timestamp) || 0)
-      );
+    wrap.append(copy,share,del);
+    actions.appendChild(wrap);
+    tr.appendChild(actions);
+    body.appendChild(tr);
+  });
+
+  table.appendChild(body);
+  target.replaceChildren(table);
+}
+
+function filterGuestTable() {
+  if (!dashboardData) return;
+
+  const query = $('guestSearch').value.trim().toLowerCase();
+
+  const filtered = dashboardData.guests.filter(g => {
+    const text = [
+      g.family_name,g.contact_name,g.phone,g.guest_code
+    ].join(' ').toLowerCase();
+
+    return text.includes(query);
+  });
+
+  renderGuestTable(filtered);
+}
+
+/* -----------------------------------------------------
+   DATE FORMAT
+----------------------------------------------------- */
+
+function formatDate(value) {
+  if (!value) return '';
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+
+  return new Intl.DateTimeFormat('en-IN',{
+    day:'2-digit',
+    month:'short',
+    year:'numeric',
+    timeZone:'Asia/Kolkata'
+  }).format(date);
+}
+
+/* -----------------------------------------------------
+   RSVP REPORT
+----------------------------------------------------- */
+
+function renderRsvpTable(guests, events, rows, guestEvents) {
+  const target = $('rsvpTable');
+  const latestByGuestEvent = new Map();
+  const invitedPairs = new Set();
+
+  (guestEvents || []).forEach(assignment => {
+    if (String(assignment.invited).toLowerCase() !== 'false') {
+      const code = String(assignment.guest_code || '').trim().toUpperCase();
+      const eventId = String(assignment.event_id || '').trim();
+
+      if (code && eventId) {
+        invitedPairs.add(code + '::' + eventId);
+      }
     }
+  });
 
-    function renderRsvpTable(guests, events, rows, guestEvents) {
-      const target = $('rsvpTable');
-      const latestByGuestEvent = new Map();
-      const invitedPairs = new Set();
+  (rows || []).forEach(r => {
+    const guestCode = String(r.guest_code || '').trim().toUpperCase();
+    const eventId = String(r.event_id || '').trim();
 
-      (guestEvents || []).forEach(assignment => {
-        if (String(assignment.invited).toLowerCase() !== 'false') {
-          const code = String(assignment.guest_code || '').trim().toUpperCase();
-          const eventId = String(assignment.event_id || '').trim();
-          if (code && eventId) invitedPairs.add(code + '::' + eventId);
-        }
-      });
+    if (!guestCode || !eventId) return;
 
-      (rows || []).forEach((r, index) => {
-        const guestCode = String(r.guest_code || '').trim().toUpperCase();
-        const eventId = String(r.event_id || '').trim();
-        if (!guestCode || !eventId) return;
+    const key = guestCode + '::' + eventId;
+    const previous = latestByGuestEvent.get(key);
 
-        const key = guestCode + '::' + eventId;
-        const previous = latestByGuestEvent.get(key);
-        const currentTime = Date.parse(r.timestamp) || 0;
-        const previousTime = previous ? (Date.parse(previous.timestamp) || 0) : -1;
+    const currentTime = Date.parse(r.timestamp) || 0;
+    const previousTime = previous ? (Date.parse(previous.timestamp) || 0) : -1;
 
-        if (!previous || currentTime >= previousTime) {
-          latestByGuestEvent.set(key, r);
-        }
-      });
-
-      const orderedEvents = (events || []).slice().sort((a, b) =>
-        Number(a.sort_order || 0) - Number(b.sort_order || 0)
-      );
-      const columns = [
-        ['Family', 'family_name'],
-        ['Contact', 'contact_name'],
-        ['Mobile No.', 'phone'],
-        ...orderedEvents.map(e => [e.event_name, String(e.event_id)])
-      ];
-
-      const table = document.createElement('table');
-      table.className = 'admin-table';
-      table.style.minWidth = Math.max(650, 360 + orderedEvents.length * 105) + 'px';
-
-      const thead = document.createElement('thead');
-      const headerRow = document.createElement('tr');
-      columns.forEach(([label]) => {
-        const th = document.createElement('th');
-        th.textContent = label;
-        headerRow.appendChild(th);
-      });
-      thead.appendChild(headerRow);
-      table.appendChild(thead);
-
-      const body = document.createElement('tbody');
-      const totals = {};
-      orderedEvents.forEach(e => {
-        totals[String(e.event_id)] = 0;
-      });
-
-      const orderedGuests = (guests || []).slice().sort((a, b) =>
-        String(a.family_name || '').localeCompare(String(b.family_name || ''))
-      );
-
-      orderedGuests.forEach(g => {
-        const tr = document.createElement('tr');
-        [g.family_name, g.contact_name, g.phone].forEach(value => {
-          const td = document.createElement('td');
-          td.textContent = value == null || value === '' ? '—' : String(value);
-          tr.appendChild(td);
-        });
-
-        orderedEvents.forEach(e => {
-          const eventId = String(e.event_id);
-          const response = latestByGuestEvent.get(
-            String(g.guest_code || '').trim().toUpperCase() + '::' + eventId
-          );
-          const td = document.createElement('td');
-          td.style.textAlign = 'center';
-
-          const pairKey = String(g.guest_code || '').trim().toUpperCase() + '::' + eventId;
-          if (!invitedPairs.has(pairKey)) {
-            td.textContent = '—';
-          } else {
-            const attending = response && String(response.attending).toLowerCase() === 'true';
-            const count = attending ? Math.max(0, Number(response.guest_count) || 0) : 0;
-            td.textContent = String(count);
-            if (count > 0) totals[eventId] += count;
-          }
-          tr.appendChild(td);
-        });
-        body.appendChild(tr);
-      });
-
-      const totalRow = document.createElement('tr');
-      totalRow.style.fontWeight = 'bold';
-      const totalLabel = document.createElement('td');
-      totalLabel.colSpan = 3;
-      totalLabel.textContent = 'TOTAL PEOPLE ATTENDING';
-      totalRow.appendChild(totalLabel);
-      orderedEvents.forEach(e => {
-        const td = document.createElement('td');
-        td.style.textAlign = 'center';
-        td.textContent = String(totals[String(e.event_id)]);
-        totalRow.appendChild(td);
-      });
-      body.appendChild(totalRow);
-
-      table.appendChild(body);
-      target.replaceChildren(table);
+    if (!previous || currentTime >= previousTime) {
+      latestByGuestEvent.set(key,r);
     }
-function renderMediaManagement(uploads, videos) {
+  });
+
+  const orderedEvents = (events || []).slice().sort((a,b) =>
+    Number(a.sort_order || 0) - Number(b.sort_order || 0)
+  );
+
+  const columns = [
+    ['Family','family_name'],
+    ['Contact','contact_name'],
+    ['Mobile No.','phone'],
+    ...orderedEvents.map(e => [e.event_name,String(e.event_id)])
+  ];
+
+  const table = document.createElement('table');
+  table.className = 'admin-table';
+  table.style.minWidth = Math.max(650,360 + orderedEvents.length * 105) + 'px';
+
+  const thead = document.createElement('thead');
+  const headerRow = document.createElement('tr');
+
+  columns.forEach(([label]) => {
+    const th = document.createElement('th');
+    th.textContent = label;
+    headerRow.appendChild(th);
+  });
+
+  thead.appendChild(headerRow);
+  table.appendChild(thead);
+
+  const body = document.createElement('tbody');
+  const totals = {};
+
+  orderedEvents.forEach(e => {
+    totals[String(e.event_id)] = 0;
+  });
+
+  const orderedGuests = (guests || []).slice().sort((a,b) =>
+    String(a.family_name || '').localeCompare(String(b.family_name || ''))
+  );
+
+  orderedGuests.forEach(g => {
+    const tr = document.createElement('tr');
+
+    [g.family_name,g.contact_name,g.phone].forEach(value => {
+      const td = document.createElement('td');
+      td.textContent = value == null || value === '' ? '—' : String(value);
+      tr.appendChild(td);
+    });
+
+    orderedEvents.forEach(e => {
+      const eventId = String(e.event_id);
+      const pairKey = String(g.guest_code || '').trim().toUpperCase() +
+        '::' + eventId;
+
+      const response = latestByGuestEvent.get(pairKey);
+      const td = document.createElement('td');
+      td.style.textAlign = 'center';
+
+      if (!invitedPairs.has(pairKey)) {
+        td.textContent = '—';
+      } else {
+        const attending = response &&
+          String(response.attending).toLowerCase() === 'true';
+
+        const count = attending
+          ? Math.max(0,Number(response.guest_count) || 0)
+          : 0;
+
+        td.textContent = String(count);
+
+        if (count > 0) totals[eventId] += count;
+      }
+
+      tr.appendChild(td);
+    });
+
+    body.appendChild(tr);
+  });
+
+  const totalRow = document.createElement('tr');
+  totalRow.style.fontWeight = 'bold';
+
+  const totalLabel = document.createElement('td');
+  totalLabel.colSpan = 3;
+  totalLabel.textContent = 'TOTAL PEOPLE ATTENDING';
+  totalRow.appendChild(totalLabel);
+
+  orderedEvents.forEach(e => {
+    const td = document.createElement('td');
+    td.style.textAlign = 'center';
+    td.textContent = String(totals[String(e.event_id)]);
+    totalRow.appendChild(td);
+  });
+
+  body.appendChild(totalRow);
+  table.appendChild(body);
+  target.replaceChildren(table);
+}
+
+/* -----------------------------------------------------
+   MEDIA MANAGEMENT
+----------------------------------------------------- */
+
+function renderMediaManagement(uploads,videos) {
   const allMedia = [
-    ...(uploads || []).map(item => ({ ...item, mediaType: 'photo' })),
-    ...(videos || []).map(item => ({ ...item, mediaType: 'video' }))
+    ...(uploads || []).map(item => ({...item,mediaType:'photo'})),
+    ...(videos || []).map(item => ({...item,mediaType:'video'}))
   ];
 
   const publicMedia = allMedia.filter(item =>
@@ -368,7 +714,7 @@ function renderMediaManagement(uploads, videos) {
     String(item.visibility || '').toUpperCase() === 'HIDDEN'
   );
 
-  function renderList(targetId, items, isHidden) {
+  function renderList(targetId,items,isHidden) {
     const target = $(targetId);
     target.replaceChildren();
 
@@ -383,8 +729,8 @@ function renderMediaManagement(uploads, videos) {
     table.className = 'admin-table';
 
     const headers = [
-      'Function', 'Type', 'File', 'Size (bytes)',
-      'Uploaded', 'Preview', 'Actions'
+      'Function','Type','File','Size (bytes)',
+      'Uploaded','Preview','Actions'
     ];
 
     const thead = document.createElement('thead');
@@ -421,11 +767,13 @@ function renderMediaManagement(uploads, videos) {
 
       const previewCell = document.createElement('td');
       const preview = document.createElement('a');
+
       preview.href = 'https://drive.google.com/file/d/' +
         encodeURIComponent(fileId) + '/view';
       preview.target = '_blank';
       preview.rel = 'noopener';
       preview.textContent = 'OPEN';
+
       previewCell.appendChild(preview);
       tr.appendChild(previewCell);
 
@@ -446,19 +794,20 @@ function renderMediaManagement(uploads, videos) {
       visibilityButton.className = 'outline-button';
       visibilityButton.textContent = isHidden ? 'SHOW' : 'HIDE';
 
-      visibilityButton.addEventListener('click', () => {
+      visibilityButton.addEventListener('click',() => {
         visibilityButton.disabled = true;
         visibilityButton.textContent = 'PLEASE WAIT…';
 
         postPayload({
-          action: 'adminSetMediaVisibility',
-          token: sessionStorage.getItem('manthanIshaAdminToken'),
-          mediaType: item.mediaType,
-          fileId: fileId,
-          visibility: isHidden ? 'PUBLIC' : 'HIDDEN'
-        }, result => {
+          action:'adminSetMediaVisibility',
+          token:sessionStorage.getItem('manthanIshaAdminToken'),
+          mediaType:item.mediaType,
+          fileId:fileId,
+          visibility:isHidden ? 'PUBLIC' : 'HIDDEN'
+        },result => {
           if (!result || !result.ok) {
-            window.alert((result && result.error) || 'Could not update media visibility.');
+            window.alert((result && result.error) ||
+              'Could not update media visibility.');
             visibilityButton.disabled = false;
             visibilityButton.textContent = isHidden ? 'SHOW' : 'HIDE';
             return;
@@ -473,23 +822,25 @@ function renderMediaManagement(uploads, videos) {
       deleteButton.className = 'danger-button';
       deleteButton.textContent = 'DELETE';
 
-      deleteButton.addEventListener('click', () => {
+      deleteButton.addEventListener('click',() => {
         if (!window.confirm(
           'Permanently delete "' + (item.file_name || 'this file') +
-          '"? The original file will be moved to Google Drive bin and its record removed. This cannot be undone.'
+          '"? The original file will be moved to Google Drive bin ' +
+          'and its record removed. This cannot be undone.'
         )) return;
 
         deleteButton.disabled = true;
         deleteButton.textContent = 'DELETING…';
 
         postPayload({
-          action: 'adminDeleteMedia',
-          token: sessionStorage.getItem('manthanIshaAdminToken'),
-          mediaType: item.mediaType,
-          fileId: fileId
-        }, result => {
+          action:'adminDeleteMedia',
+          token:sessionStorage.getItem('manthanIshaAdminToken'),
+          mediaType:item.mediaType,
+          fileId:fileId
+        },result => {
           if (!result || !result.ok) {
-            window.alert((result && result.error) || 'Could not delete media.');
+            window.alert((result && result.error) ||
+              'Could not delete media.');
             deleteButton.disabled = false;
             deleteButton.textContent = 'DELETE';
             return;
@@ -499,7 +850,7 @@ function renderMediaManagement(uploads, videos) {
         });
       });
 
-      actions.append(download, visibilityButton, deleteButton);
+      actions.append(download,visibilityButton,deleteButton);
       actionCell.appendChild(actions);
       tr.appendChild(actionCell);
       tbody.appendChild(tr);
@@ -509,105 +860,295 @@ function renderMediaManagement(uploads, videos) {
     target.appendChild(table);
   }
 
-  renderList('publicMedia', publicMedia, false);
-  renderList('hiddenMedia', hiddenMedia, true);
+  renderList('publicMedia',publicMedia,false);
+  renderList('hiddenMedia',hiddenMedia,true);
 }
-    function loadDashboard() {
-      const token = sessionStorage.getItem('manthanIshaAdminToken');
-      if (!token) {
-        $('dashboard').style.display='none';
-        $('loginPanel').style.display='block';
-        $('status').textContent='Please sign in to continue.';
-        return;
-      }
-      $('loginPanel').style.display='none';
-      $('dashboard').style.display='block';
-      $('dashStatus').textContent='Loading wedding data…';
-      postPayload({action:'adminData',token}, data => {
-        if (!data || !data.ok) {
-          sessionStorage.removeItem('manthanIshaAdminToken');
-          $('dashboard').style.display='none';
-          $('loginPanel').style.display='block';
-          $('status').textContent=(data && data.error) || 'Your session could not be verified. Please sign in again.';
-          return;
-        }
-        $('guestCount').textContent=data.guests.length;
-        renderGuestEventOptions(data.events);
-        $('eventCount').textContent=data.events.length;
-        $('rsvpCount').textContent=data.rsvps.length;
-        $('photoCount').textContent=data.uploads.length;
-        renderGuestTable(data.guests);
-        renderTable('eventTable',data.events.map(e=>({...e,event_date:formatDate(e.event_date),active:String(e.active).toLowerCase()==='true'?'Yes':'No'})),[['Function','event_name'],['Date','event_date'],['Time','event_time'],['Venue','venue'],['Active','active']]);
-        renderRsvpTable(data.guests, data.events, data.rsvps, data.guestEvents);
-        renderMediaManagement(data.uploads, data.videoUploads);
-        renderTable('announcementTable',data.announcements.slice().reverse().slice(0,30),[['Function','event_name'],['Status','status'],['Message','message'],['Updated','updated_at']]);
-        $('dashStatus').textContent='Dashboard connected. Data loaded from your wedding spreadsheet.';
-      });
-    }
 
-    $('login').addEventListener('click', () => {
-      const password=$('password').value;
-      if (!password) { $('status').textContent='Please enter your admin password.'; return; }
-      $('login').disabled=true; $('status').textContent='Checking password…';
-      postPayload({action:'adminLogin',password}, data => {
-        $('login').disabled=false;
-        if (!data || !data.ok || !data.token) { $('status').textContent=(data && data.error)||'Unable to verify password.'; return; }
-        sessionStorage.setItem('manthanIshaAdminToken',data.token);
-        $('password').value='';
-        loadDashboard();
-      });
-    });
-    $('password').addEventListener('keydown',event=>{if(event.key==='Enter')$('login').click();});
-    function renderGuestEventOptions(events) {
-      const wrap=$('guestEventOptions');
-      wrap.replaceChildren();
-      const active=(events||[]).filter(e=>String(e.active).toLowerCase()!=='false');
-      if(!active.length){wrap.textContent='No active functions found.';return;}
-      active.forEach(e=>{
-        const label=document.createElement('label');
-        const input=document.createElement('input');
-        input.type='checkbox'; input.value=e.event_id; input.name='guestEvent';
-        const span=document.createElement('span'); span.textContent=e.event_name;
-        label.append(input,span); wrap.appendChild(label);
-      });
-    }
+/* -----------------------------------------------------
+   EVENT CHECKBOXES
+----------------------------------------------------- */
 
-    $('createGuest').addEventListener('click',()=>{
-      const familyName=$('newFamily').value.trim();
-      const contactName=$('newContact').value.trim();
-      const eventIds=[...document.querySelectorAll('input[name="guestEvent"]:checked')].map(x=>x.value);
-      if(!familyName||!contactName){$('guestCreateStatus').textContent='Enter the family name and contact person.';return;}
-      if(!eventIds.length){$('guestCreateStatus').textContent='Select at least one function.';return;}
-      const button=$('createGuest'); button.disabled=true;
-      $('guestCreateStatus').textContent='Creating invitation…';
-      $('newGuestResult').replaceChildren();
-      const token=sessionStorage.getItem('manthanIshaAdminToken');
-      postPayload({action:'adminAddGuest',token,familyName,contactName,phone:$('newPhone').value.trim(),notes:$('newNotes').value.trim(),eventIds},data=>{
-        button.disabled=false;
-        if(!data||!data.ok){$('guestCreateStatus').textContent=(data&&data.error)||'Could not create invitation.';return;}
-        $('guestCreateStatus').textContent='Invitation created successfully.';
-        $('newFamily').value='';$('newContact').value='';$('newPhone').value='';$('newNotes').value='';
-        document.querySelectorAll('input[name="guestEvent"]').forEach(x=>x.checked=false);
-        const heading=document.createElement('strong');heading.textContent=data.familyName+' — Invitation link';
-        const link=document.createElement('a');link.href=data.invitationUrl;link.textContent=data.invitationUrl;link.target='_blank';link.rel='noopener';
-        const code=document.createElement('p');code.textContent='Invitation code: '+data.guestCode;
-        const copy=document.createElement('button');copy.type='button';copy.className='outline-button';copy.textContent='COPY INVITATION LINK';
-        copy.addEventListener('click',async()=>{
-          try{await navigator.clipboard.writeText(data.invitationUrl);copy.textContent='COPIED';}
-          catch(e){$('guestCreateStatus').textContent='Copy was blocked by the browser. Select and copy the link above.';}
-        });
-        $('newGuestResult').append(heading,document.createElement('br'),link,code,copy);
-        loadDashboard();
-      });
-    });
+function renderGuestEventOptions(events) {
+  const wrap = $('guestEventOptions');
+  wrap.replaceChildren();
 
-    $('refresh').addEventListener('click',loadDashboard);
-    $('logout').addEventListener('click',()=>{
+  const active = (events || []).filter(e =>
+    String(e.active).toLowerCase() !== 'false'
+  );
+
+  if (!active.length) {
+    wrap.textContent = 'No active functions found.';
+    return;
+  }
+
+  active.forEach(e => {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+
+    input.type = 'checkbox';
+    input.value = e.event_id;
+    input.name = 'guestEvent';
+
+    const span = document.createElement('span');
+    span.textContent = e.event_name;
+
+    label.append(input,span);
+    wrap.appendChild(label);
+  });
+}
+
+/* -----------------------------------------------------
+   LOAD DASHBOARD
+----------------------------------------------------- */
+
+function loadDashboard() {
+  const token = sessionStorage.getItem('manthanIshaAdminToken');
+
+  if (!token) {
+    $('dashboard').style.display = 'none';
+    $('loginPanel').style.display = 'block';
+    $('status').textContent = 'Please sign in to continue.';
+    return;
+  }
+
+  $('loginPanel').style.display = 'none';
+  $('dashboard').style.display = 'block';
+  $('dashStatus').textContent = 'Loading wedding data…';
+
+  postPayload({action:'adminData',token},data => {
+    if (!data || !data.ok) {
       sessionStorage.removeItem('manthanIshaAdminToken');
-      $('dashboard').style.display='none'; $('loginPanel').style.display='block';
-      $('status').textContent='You have been logged out.';
+      $('dashboard').style.display = 'none';
+      $('loginPanel').style.display = 'block';
+      $('status').textContent = (data && data.error) ||
+        'Your session could not be verified. Please sign in again.';
+      return;
+    }
+
+    const guests = Array.isArray(data.guests) ? data.guests : [];
+    const events = Array.isArray(data.events) ? data.events : [];
+    const rsvps = Array.isArray(data.rsvps) ? data.rsvps : [];
+    const guestEvents = Array.isArray(data.guestEvents) ? data.guestEvents : [];
+    const uploads = Array.isArray(data.uploads) ? data.uploads : [];
+    const videos = Array.isArray(data.videoUploads) ? data.videoUploads : [];
+    const announcements = Array.isArray(data.announcements)
+      ? data.announcements : [];
+
+    dashboardData = {
+      guests,events,rsvps,guestEvents,uploads,videos,announcements
+    };
+
+    $('guestCount').textContent = guests.length;
+    $('eventCount').textContent = events.length;
+    $('rsvpCount').textContent = rsvps.length;
+    $('photoCount').textContent = uploads.length;
+    $('videoCount').textContent = videos.length;
+
+    renderGuestEventOptions(events);
+    renderGuestTable(guests);
+
+    renderTable(
+      'eventTable',
+      events.map(e => ({
+        ...e,
+        event_date:formatDate(e.event_date),
+        active:String(e.active).toLowerCase() === 'true' ? 'Yes' : 'No'
+      })),
+      [
+        ['Function','event_name'],
+        ['Date','event_date'],
+        ['Time','event_time'],
+        ['Venue','venue'],
+        ['Active','active']
+      ]
+    );
+
+    renderRsvpTable(guests,events,rsvps,guestEvents);
+    renderMediaManagement(uploads,videos);
+
+    if (Array.isArray(data.announcements)) {
+      renderTable(
+        'announcementTable',
+        announcements.slice().reverse().slice(0,30),
+        [
+          ['Function','event_name'],
+          ['Status','status'],
+          ['Message','message'],
+          ['Updated','updated_at']
+        ]
+      );
+    } else {
+      $('announcementTable').textContent =
+        'Announcement data was not returned by the backend. Please check the adminData response.';
+    }
+
+    $('dashStatus').textContent =
+      'Dashboard connected. Data loaded from your wedding spreadsheet.';
+  });
+}
+
+/* -----------------------------------------------------
+   LOGIN
+----------------------------------------------------- */
+
+$('login').addEventListener('click',() => {
+  const password = $('password').value;
+
+  if (!password) {
+    $('status').textContent = 'Please enter your admin password.';
+    return;
+  }
+
+  $('login').disabled = true;
+  $('status').textContent = 'Checking password…';
+
+  postPayload({action:'adminLogin',password},data => {
+    $('login').disabled = false;
+
+    if (!data || !data.ok || !data.token) {
+      $('status').textContent = (data && data.error) ||
+        'Unable to verify password.';
+      return;
+    }
+
+    sessionStorage.setItem('manthanIshaAdminToken',data.token);
+    $('password').value = '';
+    loadDashboard();
+  });
+});
+
+$('password').addEventListener('keydown',event => {
+  if (event.key === 'Enter') $('login').click();
+});
+
+/* -----------------------------------------------------
+   CREATE FAMILY INVITATION
+----------------------------------------------------- */
+
+$('createGuest').addEventListener('click',() => {
+  const familyName = $('newFamily').value.trim();
+  const contactName = $('newContact').value.trim();
+
+  const eventIds = [
+    ...document.querySelectorAll('input[name="guestEvent"]:checked')
+  ].map(x => x.value);
+
+  if (!familyName || !contactName) {
+    $('guestCreateStatus').textContent =
+      'Enter the family name and contact person.';
+    return;
+  }
+
+  if (!eventIds.length) {
+    $('guestCreateStatus').textContent =
+      'Select at least one function.';
+    return;
+  }
+
+  const button = $('createGuest');
+  button.disabled = true;
+  $('guestCreateStatus').textContent = 'Creating invitation…';
+  $('newGuestResult').replaceChildren();
+
+  const token = sessionStorage.getItem('manthanIshaAdminToken');
+
+  postPayload({
+    action:'adminAddGuest',
+    token,
+    familyName,
+    contactName,
+    phone:$('newPhone').value.trim(),
+    notes:$('newNotes').value.trim(),
+    eventIds
+  },data => {
+    button.disabled = false;
+
+    if (!data || !data.ok) {
+      $('guestCreateStatus').textContent =
+        (data && data.error) || 'Could not create invitation.';
+      return;
+    }
+
+    $('guestCreateStatus').textContent =
+      'Invitation created successfully.';
+
+    $('newFamily').value = '';
+    $('newContact').value = '';
+    $('newPhone').value = '';
+    $('newNotes').value = '';
+
+    document.querySelectorAll('input[name="guestEvent"]').forEach(x => {
+      x.checked = false;
     });
-    if (sessionStorage.getItem('manthanIshaAdminToken')) loadDashboard();
-  </script>
+
+    const heading = document.createElement('strong');
+    heading.textContent = data.familyName + ' — Invitation link';
+
+    const link = document.createElement('a');
+    link.href = data.invitationUrl;
+    link.textContent = data.invitationUrl;
+    link.target = '_blank';
+    link.rel = 'noopener';
+
+    const code = document.createElement('p');
+    code.textContent = 'Invitation code: ' + data.guestCode;
+
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.className = 'outline-button';
+    copy.textContent = 'COPY INVITATION LINK';
+
+    copy.addEventListener('click',async () => {
+      try {
+        await navigator.clipboard.writeText(data.invitationUrl);
+        copy.textContent = 'COPIED';
+      } catch(e) {
+        $('guestCreateStatus').textContent =
+          'Copy was blocked. Select and copy the link above.';
+      }
+    });
+
+    $('newGuestResult').append(
+      heading,
+      document.createElement('br'),
+      link,
+      code,
+      copy
+    );
+
+    loadDashboard();
+  });
+});
+
+/* -----------------------------------------------------
+   SEARCH
+----------------------------------------------------- */
+
+$('guestSearch').addEventListener('input',filterGuestTable);
+
+/* -----------------------------------------------------
+   REFRESH + LOGOUT
+----------------------------------------------------- */
+
+$('refresh').addEventListener('click',loadDashboard);
+
+$('logout').addEventListener('click',() => {
+  sessionStorage.removeItem('manthanIshaAdminToken');
+  dashboardData = null;
+
+  $('dashboard').style.display = 'none';
+  $('loginPanel').style.display = 'block';
+  $('status').textContent = 'You have been logged out.';
+});
+
+/* -----------------------------------------------------
+   AUTO LOGIN
+----------------------------------------------------- */
+
+if (sessionStorage.getItem('manthanIshaAdminToken')) {
+  loadDashboard();
+}
+</script>
+
 </body>
 </html>
