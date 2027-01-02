@@ -32,6 +32,11 @@
     .guest-link{display:block;max-width:260px;overflow-wrap:anywhere;color:#e8d3a9}
     .row-actions{display:flex;flex-wrap:wrap;gap:6px;min-width:190px}
     .row-actions button,.row-actions a{font-size:9px;padding:8px 10px;min-height:34px;margin:0}
+    .guest-edit-panel{display:none;margin:16px 0 20px;padding:18px;border:1px solid #c8a36a88;background:#21110f}
+    .guest-edit-panel h4{font:24px Georgia,serif;color:#e8d3a9;margin:0 0 8px}
+    .guest-edit-panel .edit-code{font-size:11px;color:#c4b29a;margin:0 0 16px}
+    .guest-edit-panel input[type="text"],.guest-edit-panel input[type="tel"]{display:block;width:100%;box-sizing:border-box;margin-top:7px;padding:12px;background:#f5ead8;color:#21110f;border:0}
+    .guest-edit-panel .event-checks{margin:12px 0 18px}
     .danger-button{border:1px solid #c87870;background:#54252a;color:#ffe1d8;cursor:pointer}
     #dashboard{display:none}
 
@@ -239,6 +244,32 @@
           placeholder="Search family, contact, phone or invitation code…"
           aria-label="Search guest list">
         <div id="guestTable" class="admin-muted">No data loaded.</div>
+
+        <div id="editGuestPanel" class="guest-edit-panel">
+          <h4>Edit Family Invitation</h4>
+          <p id="editGuestCode" class="edit-code"></p>
+          <div class="guest-form-grid">
+            <label>Family name
+              <input id="editFamily" type="text" autocomplete="off">
+            </label>
+            <label>Contact person
+              <input id="editContact" type="text" autocomplete="off">
+            </label>
+            <label>Mobile number
+              <input id="editPhone" type="tel" autocomplete="off">
+            </label>
+            <label>Notes
+              <input id="editNotes" type="text" autocomplete="off">
+            </label>
+          </div>
+          <p class="admin-muted" style="margin-top:18px">INVITED FUNCTIONS</p>
+          <div id="editGuestEventOptions" class="event-checks"></div>
+          <div class="admin-actions">
+            <button class="gold-button" id="saveGuestEdit" type="button">SAVE CHANGES</button>
+            <button class="outline-button" id="cancelGuestEdit" type="button">CANCEL</button>
+            <span id="editGuestStatus" class="status" role="status"></span>
+          </div>
+        </div>
       </section>
 
     </div>
@@ -496,6 +527,12 @@ function renderGuestTable(rows) {
     const wrap = document.createElement('div');
     wrap.className = 'row-actions';
 
+    const edit = document.createElement('button');
+    edit.className = 'outline-button';
+    edit.type = 'button';
+    edit.textContent = 'EDIT';
+    edit.addEventListener('click', () => openGuestEditor(g));
+
     const copy = document.createElement('button');
     copy.className = 'outline-button';
     copy.type = 'button';
@@ -553,7 +590,7 @@ function renderGuestTable(rows) {
       });
     });
 
-    wrap.append(copy,share,del);
+    wrap.append(edit,copy,share,del);
     actions.appendChild(wrap);
     tr.appendChild(actions);
     body.appendChild(tr);
@@ -561,6 +598,121 @@ function renderGuestTable(rows) {
 
   table.appendChild(body);
   target.replaceChildren(table);
+}
+
+function renderEditGuestEventOptions(selectedIds) {
+  const wrap = $('editGuestEventOptions');
+  wrap.replaceChildren();
+
+  const active = (dashboardData && dashboardData.events || []).filter(e =>
+    String(e.active).toLowerCase() !== 'false'
+  );
+
+  if (!active.length) {
+    wrap.textContent = 'No active functions found.';
+    return;
+  }
+
+  const selected = new Set((selectedIds || []).map(String));
+
+  active.forEach(e => {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+
+    input.type = 'checkbox';
+    input.value = e.event_id;
+    input.name = 'editGuestEvent';
+    input.checked = selected.has(String(e.event_id));
+
+    const span = document.createElement('span');
+    span.textContent = e.event_name;
+
+    label.append(input,span);
+    wrap.appendChild(label);
+  });
+}
+
+function openGuestEditor(guest) {
+  if (!guest || !dashboardData) return;
+
+  const code = String(guest.guest_code || '').trim().toUpperCase();
+  const assigned = dashboardData.guestEvents
+    .filter(x =>
+      String(x.guest_code || '').trim().toUpperCase() === code &&
+      String(x.invited).toLowerCase() !== 'false'
+    )
+    .map(x => String(x.event_id));
+
+  $('editGuestCode').textContent = 'Invitation code: ' + code +
+    ' · This code and its personal link will remain unchanged.';
+  $('editFamily').value = guest.family_name || '';
+  $('editContact').value = guest.contact_name || '';
+  $('editPhone').value = guest.phone || '';
+  $('editNotes').value = guest.notes || '';
+  $('editGuestStatus').textContent = '';
+  $('editGuestPanel').dataset.guestCode = code;
+
+  renderEditGuestEventOptions(assigned);
+  $('editGuestPanel').style.display = 'block';
+  $('editGuestPanel').scrollIntoView({behavior:'smooth',block:'center'});
+}
+
+function closeGuestEditor() {
+  $('editGuestPanel').style.display = 'none';
+  $('editGuestPanel').dataset.guestCode = '';
+  $('editGuestStatus').textContent = '';
+}
+
+function saveGuestEdit() {
+  const code = $('editGuestPanel').dataset.guestCode;
+  const familyName = $('editFamily').value.trim();
+  const contactName = $('editContact').value.trim();
+  const eventIds = [
+    ...document.querySelectorAll('input[name="editGuestEvent"]:checked')
+  ].map(x => x.value);
+
+  if (!code) {
+    $('editGuestStatus').textContent = 'Select a guest to edit.';
+    return;
+  }
+  if (!familyName || !contactName) {
+    $('editGuestStatus').textContent =
+      'Enter the family name and contact person.';
+    return;
+  }
+  if (!eventIds.length) {
+    $('editGuestStatus').textContent =
+      'Select at least one invited function.';
+    return;
+  }
+
+  const button = $('saveGuestEdit');
+  button.disabled = true;
+  $('editGuestStatus').textContent = 'Saving changes…';
+
+  postPayload({
+    action:'adminUpdateGuest',
+    token:sessionStorage.getItem('manthanIshaAdminToken'),
+    guestCode:code,
+    familyName,
+    contactName,
+    phone:$('editPhone').value.trim(),
+    notes:$('editNotes').value.trim(),
+    eventIds
+  },result => {
+    button.disabled = false;
+
+    if (!result || !result.ok) {
+      $('editGuestStatus').textContent =
+        (result && result.error) || 'Could not update this guest.';
+      return;
+    }
+
+    $('editGuestStatus').textContent =
+      'Guest details and invited functions updated. RSVP history was preserved.';
+    closeGuestEditor();
+    loadDashboard();
+  });
 }
 
 function filterGuestTable() {
@@ -1384,6 +1536,13 @@ $('createGuest').addEventListener('click',() => {
     loadDashboard();
   });
 });
+
+/* -----------------------------------------------------
+   EDIT GUEST
+----------------------------------------------------- */
+
+$('saveGuestEdit').addEventListener('click',saveGuestEdit);
+$('cancelGuestEdit').addEventListener('click',closeGuestEditor);
 
 /* -----------------------------------------------------
    SEARCH
