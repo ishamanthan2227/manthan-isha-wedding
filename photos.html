@@ -18,6 +18,19 @@
   </nav>
 </header>
 
+<aside id="live-announcement" class="live-announcement" aria-live="polite" aria-atomic="true" hidden>
+  <div class="live-announcement-header">
+    <span class="live-announcement-kicker"><i></i> LIVE WEDDING UPDATE</span>
+    <div class="live-announcement-controls">
+      <button type="button" id="live-announcement-minimize" class="live-announcement-control" aria-label="Minimize announcement" aria-expanded="true">−</button>
+      <button type="button" id="live-announcement-close" class="live-announcement-control" aria-label="Close announcement">×</button>
+    </div>
+  </div>
+  <div class="live-announcement-body">
+    <p id="live-announcement-message"></p>
+  </div>
+</aside>
+
 <main class="memories section-pad" style="min-height:100vh;padding-top:140px">
 
   <p class="eyebrow">MOMENTS TO REMEMBER</p>
@@ -59,6 +72,7 @@
 </main>
 
 <script src="assets/config.js"></script>
+<script src="assets/app.js"></script>
 <script src="assets/photos.js"></script>
 <script src="assets/videos.js"></script>
 
