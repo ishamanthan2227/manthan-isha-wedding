@@ -280,6 +280,29 @@
 
     <!-- RSVPS -->
     <div class="admin-tab-panel" id="tab-rsvps">
+      <div class="admin-grid">
+        <div class="admin-stat">
+          <strong id="rsvpGuestCount">—</strong>
+          <span>FAMILIES</span>
+        </div>
+        <div class="admin-stat">
+          <strong id="rsvpEventCount">—</strong>
+          <span>FUNCTIONS</span>
+        </div>
+        <div class="admin-stat">
+          <strong id="rsvpEntryCount">—</strong>
+          <span>RSVP ENTRIES</span>
+        </div>
+        <div class="admin-stat">
+          <strong id="rsvpPhotoCount">—</strong>
+          <span>PHOTOS</span>
+        </div>
+        <div class="admin-stat">
+          <strong id="rsvpVideoCount">—</strong>
+          <span>VIDEOS</span>
+        </div>
+      </div>
+
       <section class="admin-section">
         <h3>RSVP by Guest &amp; Function</h3>
         <p class="admin-muted">
@@ -1533,6 +1556,12 @@ function loadDashboard() {
     $('rsvpCount').textContent = rsvps.length;
     $('photoCount').textContent = uploads.length;
     $('videoCount').textContent = videos.length;
+
+    $('rsvpGuestCount').textContent = guests.length;
+    $('rsvpEventCount').textContent = events.length;
+    $('rsvpEntryCount').textContent = rsvps.length;
+    $('rsvpPhotoCount').textContent = uploads.length;
+    $('rsvpVideoCount').textContent = videos.length;
 
     renderGuestEventOptions(events);
     renderGuestTable(guests);
