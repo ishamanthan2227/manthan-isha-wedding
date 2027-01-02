@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="en">
 <head>
@@ -1043,7 +1042,6 @@ function showMediaActionMessage(message) {
   status.classList.add('visible');
 }
 
-
 /* -----------------------------------------------------
    MEDIA MANAGEMENT
 ----------------------------------------------------- */
@@ -1053,39 +1051,12 @@ function renderMediaManagement(uploads,videos) {
     ...(uploads || []).map(item => ({...item,mediaType:'photo'})),
     ...(videos || []).map(item => ({...item,mediaType:'video'}))
   ];
-
   const publicMedia = allMedia.filter(item =>
     String(item.visibility || 'PUBLIC').toUpperCase() !== 'HIDDEN'
   );
-
   const hiddenMedia = allMedia.filter(item =>
     String(item.visibility || '').toUpperCase() === 'HIDDEN'
   );
-
-  // Keep references to both action buttons for each media card.
-  const mediaControls = new Map();
-
-  function mediaKey(item) {
-    return String(item.mediaType) + ':' + String(item.file_id);
-  }
-
-  function setMediaBusy(item,busy) {
-    const controls = mediaControls.get(mediaKey(item));
-    if (!controls) return;
-
-    controls.visibility.disabled = busy;
-    controls.remove.disabled = busy;
-
-    controls.card.setAttribute('aria-busy',busy ? 'true' : 'false');
-
-    controls.visibility.textContent = busy
-      ? 'PLEASE WAIT…'
-      : controls.originalVisibilityText;
-
-    controls.remove.textContent = busy
-      ? 'PLEASE WAIT…'
-      : 'DELETE';
-  }
 
   function fileUrl(item) {
     return 'https://drive.google.com/file/d/' +
@@ -1093,15 +1064,11 @@ function renderMediaManagement(uploads,videos) {
   }
 
   function thumbnailUrl(item) {
-    if (item.mediaType === 'video' && item.thumbnail_url) {
-      return item.thumbnail_url;
-    }
-
+    if (item.mediaType === 'video' && item.thumbnail_url) return item.thumbnail_url;
     if (item.mediaType === 'video' && item.youtube_video_id) {
       return 'https://img.youtube.com/vi/' +
         encodeURIComponent(item.youtube_video_id) + '/hqdefault.jpg';
     }
-
     return 'https://drive.google.com/thumbnail?id=' +
       encodeURIComponent(String(item.file_id || '')) + '&sz=w600';
   }
@@ -1145,19 +1112,13 @@ function renderMediaManagement(uploads,videos) {
         document.body.appendChild(link);
         link.click();
         link.remove();
-
         completed++;
         next();
         return;
       }
 
-      // Lock both individual action buttons for this item.
-      setMediaBusy(item,true);
-
       const payload = {
-        action: action === 'delete'
-          ? 'adminDeleteMedia'
-          : 'adminSetMediaVisibility',
+        action: action === 'delete' ? 'adminDeleteMedia' : 'adminSetMediaVisibility',
         token:sessionStorage.getItem('manthanIshaAdminToken'),
         mediaType:item.mediaType,
         fileId:item.file_id
@@ -1169,18 +1130,10 @@ function renderMediaManagement(uploads,videos) {
 
       postPayload(payload,result => {
         if (!result || !result.ok) {
-          // Restore this item's buttons if the request fails.
-          setMediaBusy(item,false);
-
           showMediaActionMessage(
             completed + ' item(s) processed before an error. The remaining items were not changed.'
           );
-
-          window.alert(
-            (result && result.error) ||
-            'A media action failed. Remaining items were not changed.'
-          );
-
+          window.alert((result && result.error) || 'A media action failed. Remaining items were not changed.');
           if (done) done();
           return;
         }
@@ -1196,52 +1149,33 @@ function renderMediaManagement(uploads,videos) {
   function renderList(targetId,countId,items,isHidden) {
     const target = $(targetId);
     target.replaceChildren();
-
-    $(countId).textContent =
-      items.length + (items.length === 1 ? ' item' : ' items');
+    $(countId).textContent = items.length + (items.length === 1 ? ' item' : ' items');
 
     if (!items.length) {
       const empty = document.createElement('div');
       empty.className = 'admin-empty';
-      empty.textContent = isHidden
-        ? 'No hidden media.'
-        : 'No public media uploaded yet.';
-
+      empty.textContent = isHidden ? 'No hidden media.' : 'No public media uploaded yet.';
       target.appendChild(empty);
       return;
     }
 
     const sorted = items.slice().reverse().filter(item => item.file_id);
-
     const bulkbar = document.createElement('div');
     bulkbar.className = 'media-bulkbar';
 
     const selectAll = document.createElement('input');
     selectAll.type = 'checkbox';
-    selectAll.setAttribute(
-      'aria-label',
-      'Select all media in this section'
-    );
+    selectAll.setAttribute('aria-label','Select all media in this section');
 
     const selectLabel = document.createElement('label');
-    selectLabel.style.cssText =
-      'font-size:11px;color:#e8d3a9;display:flex;gap:7px;align-items:center';
-
-    selectLabel.append(
-      selectAll,
-      document.createTextNode('Select all')
-    );
+    selectLabel.style.cssText = 'font-size:11px;color:#e8d3a9;display:flex;gap:7px;align-items:center';
+    selectLabel.append(selectAll,document.createTextNode('Select all'));
 
     const selectedCount = document.createElement('span');
     selectedCount.className = 'media-selected-count';
     selectedCount.textContent = '0 selected';
 
-    const selectedItems = () =>
-      sorted.filter(item =>
-        selected.has(
-          String(item.mediaType) + ':' + String(item.file_id)
-        )
-      );
+    const selectedItems = () => sorted.filter(item => selected.has(String(item.mediaType)+':'+String(item.file_id)));
 
     const makeBulkButton = (label,action,className) => {
       const button = document.createElement('button');
@@ -1257,21 +1191,11 @@ function renderMediaManagement(uploads,videos) {
           return;
         }
 
-        if (
-          action === 'delete' &&
-          !window.confirm(
-            'Permanently delete ' + chosen.length +
-            ' selected item(s)? This cannot be undone.'
-          )
-        ) return;
+        if (action === 'delete' && !window.confirm('Permanently delete '+chosen.length+' selected item(s)? This cannot be undone.')) return;
 
-        if (
-          (action === 'hide' || action === 'show') &&
-          !window.confirm(
-            (action === 'hide' ? 'Hide ' : 'Show ') +
-            chosen.length + ' selected item(s)?'
-          )
-        ) return;
+        if (action === 'hide' || action === 'show') {
+          if (!window.confirm((action === 'hide' ? 'Hide ' : 'Show ') + chosen.length + ' selected item(s)?')) return;
+        }
 
         button.disabled = true;
 
@@ -1281,19 +1205,10 @@ function renderMediaManagement(uploads,videos) {
       return button;
     };
 
-    bulkbar.append(
-      selectLabel,
-      selectedCount,
-      makeBulkButton(
-        isHidden ? 'SHOW SELECTED' : 'HIDE SELECTED',
-        isHidden ? 'show' : 'hide'
-      ),
+    bulkbar.append(selectLabel,selectedCount,
+      makeBulkButton(isHidden ? 'SHOW SELECTED' : 'HIDE SELECTED',isHidden ? 'show' : 'hide'),
       makeBulkButton('DOWNLOAD SELECTED','download'),
-      makeBulkButton(
-        'DELETE SELECTED',
-        'delete',
-        'danger-button'
-      )
+      makeBulkButton('DELETE SELECTED','delete','danger-button')
     );
 
     target.appendChild(bulkbar);
@@ -1302,8 +1217,7 @@ function renderMediaManagement(uploads,videos) {
     grid.className = 'media-gallery-grid';
 
     sorted.forEach(item => {
-      const key = mediaKey(item);
-
+      const key = String(item.mediaType)+':'+String(item.file_id);
       const card = document.createElement('article');
       card.className = 'media-card';
 
@@ -1332,21 +1246,14 @@ function renderMediaManagement(uploads,videos) {
       const img = document.createElement('img');
       img.className = 'media-thumb';
       img.loading = 'lazy';
-      img.alt = item.file_name ||
-        (item.mediaType === 'video' ? 'Wedding video' : 'Wedding photo');
+      img.alt = item.file_name || (item.mediaType === 'video' ? 'Wedding video' : 'Wedding photo');
       img.src = thumbnailUrl(item);
 
       img.onerror = () => {
         img.style.display = 'none';
-
         const fallback = document.createElement('div');
-        fallback.style.cssText =
-          'height:100%;display:grid;place-items:center;color:#c8a36a;font-size:12px';
-
-        fallback.textContent = item.mediaType === 'video'
-          ? 'VIDEO PREVIEW UNAVAILABLE'
-          : 'IMAGE PREVIEW UNAVAILABLE';
-
+        fallback.style.cssText = 'height:100%;display:grid;place-items:center;color:#c8a36a;font-size:12px';
+        fallback.textContent = item.mediaType === 'video' ? 'VIDEO PREVIEW UNAVAILABLE' : 'IMAGE PREVIEW UNAVAILABLE';
         thumbWrap.appendChild(fallback);
       };
 
@@ -1370,21 +1277,15 @@ function renderMediaManagement(uploads,videos) {
 
       const meta = document.createElement('div');
       meta.className = 'media-card-meta';
-      meta.textContent =
-        (item.event_name || 'Wedding') + ' · ' +
-        item.mediaType.toUpperCase() +
-        (item.file_size
-          ? ' · ' + Math.round(Number(item.file_size)/1024) + ' KB'
-          : '');
+      meta.textContent = (item.event_name || 'Wedding') + ' · ' +
+        item.mediaType.toUpperCase() + (item.file_size ? ' · ' + Math.round(Number(item.file_size)/1024) + ' KB' : '');
 
       const actions = document.createElement('div');
       actions.className = 'media-card-actions';
 
       const download = document.createElement('a');
       download.className = 'outline-button';
-      download.href =
-        'https://drive.google.com/uc?export=download&id=' +
-        encodeURIComponent(item.file_id);
+      download.href = 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(item.file_id);
       download.target = '_blank';
       download.rel = 'noopener';
       download.textContent = 'DOWNLOAD';
@@ -1394,22 +1295,8 @@ function renderMediaManagement(uploads,videos) {
       visibility.className = 'outline-button';
       visibility.textContent = isHidden ? 'SHOW' : 'HIDE';
 
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.className = 'danger-button';
-      remove.textContent = 'DELETE';
-
-      // Register both buttons together for this media card.
-      mediaControls.set(key,{
-        card,
-        visibility,
-        remove,
-        originalVisibilityText: visibility.textContent
-      });
-
       visibility.addEventListener('click',() => {
-        // Immediately lock BOTH Show/Hide and Delete.
-        setMediaBusy(item,true);
+        visibility.disabled = true;
 
         postPayload({
           action:'adminSetMediaVisibility',
@@ -1419,13 +1306,8 @@ function renderMediaManagement(uploads,videos) {
           visibility:isHidden ? 'PUBLIC' : 'HIDDEN'
         },result => {
           if (!result || !result.ok) {
-            // Restore both buttons after failure.
-            setMediaBusy(item,false);
-
-            window.alert(
-              (result && result.error) ||
-              'Could not update visibility.'
-            );
+            window.alert((result && result.error) || 'Could not update visibility.');
+            visibility.disabled = false;
             return;
           }
 
@@ -1440,17 +1322,15 @@ function renderMediaManagement(uploads,videos) {
         });
       });
 
-      remove.addEventListener('click',() => {
-        if (
-          !window.confirm(
-            'Permanently delete "' +
-            (item.file_name || 'this file') +
-            '"? This cannot be undone.'
-          )
-        ) return;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'danger-button';
+      remove.textContent = 'DELETE';
 
-        // Immediately lock BOTH Delete and Show/Hide.
-        setMediaBusy(item,true);
+      remove.addEventListener('click',() => {
+        if (!window.confirm('Permanently delete "'+(item.file_name || 'this file')+'"? This cannot be undone.')) return;
+
+        remove.disabled = true;
 
         postPayload({
           action:'adminDeleteMedia',
@@ -1459,19 +1339,13 @@ function renderMediaManagement(uploads,videos) {
           fileId:item.file_id
         },result => {
           if (!result || !result.ok) {
-            // Restore both buttons after failure.
-            setMediaBusy(item,false);
-
-            window.alert(
-              (result && result.error) ||
-              'Could not delete media.'
-            );
+            window.alert((result && result.error) || 'Could not delete media.');
+            remove.disabled = false;
             return;
           }
 
           showMediaActionMessage(
-            'Media deleted successfully: ' +
-            (item.file_name || 'Selected item')
+            'Media deleted successfully: ' + (item.file_name || 'Selected item')
           );
 
           loadDashboard();
@@ -1481,24 +1355,20 @@ function renderMediaManagement(uploads,videos) {
       actions.append(download,visibility,remove);
       info.append(name,meta,actions);
       card.append(thumbWrap,info);
-
       card.classList.toggle('selected',checkbox.checked);
       grid.appendChild(card);
     });
 
     function updateCount() {
       const count = selectedItems().length;
-
       selectedCount.textContent = count + ' selected';
       selectAll.checked = count === sorted.length;
-      selectAll.indeterminate =
-        count > 0 && count < sorted.length;
+      selectAll.indeterminate = count > 0 && count < sorted.length;
     }
 
     selectAll.addEventListener('change',() => {
       sorted.forEach(item => {
-        const key = mediaKey(item);
-
+        const key = String(item.mediaType)+':'+String(item.file_id);
         if (selectAll.checked) selected.add(key);
         else selected.delete(key);
       });
@@ -1511,20 +1381,8 @@ function renderMediaManagement(uploads,videos) {
   }
 
   const selected = selectedMedia;
-
-  renderList(
-    'publicMedia',
-    'publicMediaCount',
-    publicMedia,
-    false
-  );
-
-  renderList(
-    'hiddenMedia',
-    'hiddenMediaCount',
-    hiddenMedia,
-    true
-  );
+  renderList('publicMedia','publicMediaCount',publicMedia,false);
+  renderList('hiddenMedia','hiddenMediaCount',hiddenMedia,true);
 }
 
 /* -----------------------------------------------------
