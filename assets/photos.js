@@ -1018,6 +1018,14 @@
           return iframe;
         })();
 
+      // Match this response to this exact request. Apps Script may post
+      // its message from a nested frame, so event.source is not reliable.
+      const requestId =
+        'photo_' +
+        Date.now() +
+        '_' +
+        Math.random().toString(36).slice(2);
+
       const form = document.createElement('form');
 
       form.method = 'POST';
@@ -1028,7 +1036,10 @@
 
       field.type = 'hidden';
       field.name = 'payload';
-      field.value = JSON.stringify(data);
+      field.value = JSON.stringify({
+        ...data,
+        requestId
+      });
 
       form.appendChild(field);
       document.body.appendChild(form);
@@ -1050,14 +1061,13 @@
       };
 
       const handler = event => {
-        if (event.source !== frame.contentWindow) return;
-
         const response = event.data;
 
         if (
           !response ||
           typeof response !== 'object' ||
-          typeof response.ok !== 'boolean'
+          typeof response.ok !== 'boolean' ||
+          response.requestId !== requestId
         ) return;
 
         if (response.ok) {
