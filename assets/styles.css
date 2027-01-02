@@ -1036,3 +1036,63 @@ footer p,
   line-height: 1.6;
   margin: 8px 0 16px;
 }
+
+
+/* LIVE WEDDING ANNOUNCEMENT */
+.live-announcement {
+  position: relative;
+  z-index: 9;
+  margin: 76px 0 0;
+  padding: 15px 22px 17px;
+  text-align: center;
+  color: #f5ead8;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(200,163,106,.19), transparent 68%),
+    linear-gradient(110deg, #32151b, #642d32 50%, #32151b);
+  border-top: 1px solid #c8a36a;
+  border-bottom: 1px solid #c8a36a;
+  box-shadow: 0 8px 28px rgba(15,7,8,.24);
+}
+.live-announcement[hidden] {
+  display: none;
+}
+.live-announcement-kicker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #e8d3a9;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 2.2px;
+}
+.live-announcement-kicker i {
+  width: 7px;
+  height: 7px;
+  display: inline-block;
+  border-radius: 50%;
+  background: #e76b60;
+  box-shadow: 0 0 0 4px rgba(231,107,96,.14), 0 0 12px #e76b60;
+  animation: liveAnnouncementPulse 1.6s ease-in-out infinite;
+}
+.live-announcement p {
+  margin: 4px 0 0;
+  color: #fff0cf;
+  font: 500 clamp(23px, 3.2vw, 34px)/1.12 var(--serif);
+}
+@keyframes liveAnnouncementPulse {
+  50% { opacity: .45; }
+}
+@media (max-width: 560px) {
+  .live-announcement {
+    margin-top: 65px;
+    padding: 12px 15px 14px;
+  }
+  .live-announcement-kicker {
+    font-size: 8px;
+    letter-spacing: 1.6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-announcement-kicker i { animation: none; }
+}
