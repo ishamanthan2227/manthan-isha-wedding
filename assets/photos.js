@@ -74,8 +74,71 @@
   confirmPhotosButton.textContent = 'CONFIRM UPLOAD';
   confirmPhotosButton.className = 'gold-button';
 
+  // Photo upload progress display.
+  const uploadProgressPanel = document.createElement('div');
+  uploadProgressPanel.style.display = 'none';
+  uploadProgressPanel.style.margin = '18px 0 4px';
+  uploadProgressPanel.style.padding = '13px';
+  uploadProgressPanel.style.border = '1px solid rgba(200,163,106,.28)';
+  uploadProgressPanel.style.borderRadius = '10px';
+  uploadProgressPanel.style.background = 'rgba(0,0,0,.18)';
+
+  const uploadProgressLabel = document.createElement('p');
+  uploadProgressLabel.style.margin = '0 0 9px';
+  uploadProgressLabel.style.fontSize = '13px';
+  uploadProgressLabel.style.color = '#e8d3a9';
+
+  const uploadProgressTrack = document.createElement('div');
+  uploadProgressTrack.style.width = '100%';
+  uploadProgressTrack.style.height = '9px';
+  uploadProgressTrack.style.overflow = 'hidden';
+  uploadProgressTrack.style.borderRadius = '20px';
+  uploadProgressTrack.style.background = 'rgba(232,211,169,.18)';
+
+  const uploadProgressFill = document.createElement('div');
+  uploadProgressFill.style.width = '0%';
+  uploadProgressFill.style.height = '100%';
+  uploadProgressFill.style.borderRadius = '20px';
+  uploadProgressFill.style.background =
+    'linear-gradient(90deg, #c8a36a, #e8d3a9)';
+  uploadProgressFill.style.transition = 'width .2s ease';
+
+  const progressAnimation = document.createElement('style');
+  progressAnimation.textContent =
+    '@keyframes photoUploadIndeterminate {' +
+    '0%{transform:translateX(-110%)}' +
+    '100%{transform:translateX(350%)}' +
+    '}';
+
+  uploadProgressTrack.appendChild(uploadProgressFill);
+  uploadProgressPanel.append(
+    uploadProgressLabel,
+    uploadProgressTrack,
+    progressAnimation
+  );
+
+  function setPhotoProgress(percent, message) {
+    uploadProgressPanel.style.display = 'block';
+    uploadProgressLabel.textContent = message;
+    uploadProgressFill.style.animation = 'none';
+
+    if (percent === null) {
+      uploadProgressFill.style.width = '35%';
+      uploadProgressFill.style.animation =
+        'photoUploadIndeterminate 1.25s ease-in-out infinite';
+    } else {
+      uploadProgressFill.style.width =
+        Math.max(0, Math.min(100, percent)) + '%';
+    }
+  }
+
   previewActions.append(clearPhotosButton, confirmPhotosButton);
-  previewPanel.append(previewHeading, previewGrid, previewActions);
+  previewPanel.append(
+    previewHeading,
+    previewGrid,
+    uploadProgressPanel,
+    previewActions
+  );
 
   if (input) {
     input.addEventListener('change', () => {
@@ -919,6 +982,10 @@
     eventSelect.disabled = true;
 
     renderPhotoPreviews();
+    setPhotoProgress(
+      0,
+      `Starting upload: 0 of ${total} photos completed`
+    );
 
     try {
       while (selectedPhotos.length) {
@@ -943,11 +1010,31 @@
           continue;
         }
 
+        const currentNumber = uploaded + failed + 1;
+
         status.textContent =
-          `Preparing ${uploaded + failed + 1} of ${total}: ${file.name}`;
+          `Preparing ${currentNumber} of ${total}: ${file.name}`;
+
+        setPhotoProgress(
+          0,
+          `Preparing photo ${currentNumber} of ${total} · 0% · ${uploaded} completed`
+        );
 
         const base64 = await new Promise((resolve, reject) => {
           const reader = new FileReader();
+
+          reader.onprogress = event => {
+            if (!event.lengthComputable) return;
+
+            const percent = Math.round(
+              (event.loaded / event.total) * 100
+            );
+
+            setPhotoProgress(
+              percent,
+              `Preparing photo ${currentNumber} of ${total} · ${percent}% · ${uploaded} completed`
+            );
+          };
 
           reader.onload = () =>
             resolve(String(reader.result).split(',')[1]);
@@ -957,6 +1044,14 @@
 
           reader.readAsDataURL(file);
         });
+
+        status.textContent =
+          `Saving photo ${currentNumber} of ${total}: ${file.name}`;
+
+        setPhotoProgress(
+          null,
+          `Saving photo ${currentNumber} of ${total} · please wait · ${uploaded} completed`
+        );
 
         await post({
           action: 'photo',
@@ -973,6 +1068,11 @@
 
         status.textContent =
           `Uploaded ${uploaded} of ${total} photos.`;
+
+        setPhotoProgress(
+          100,
+          `Photo ${uploaded + failed} of ${total} saved · ${uploaded} completed`
+        );
       }
 
       if (failed) {
@@ -983,11 +1083,21 @@
           `All ${uploaded} photos uploaded successfully. Thank you! ❤️`;
       }
 
+      setPhotoProgress(
+        100,
+        `Upload complete · ${uploaded} of ${total} photos saved`
+      );
+
       await loadWeddingGallery();
 
     } catch (error) {
       status.textContent =
         `Upload stopped: ${error.message}. ${uploaded} uploaded; remaining photos are still selected.`;
+
+      setPhotoProgress(
+        null,
+        `Upload paused · ${uploaded} of ${total} photos saved · ${error.message}`
+      );
 
     } finally {
       confirmPhotosButton.disabled = false;
