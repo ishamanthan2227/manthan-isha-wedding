@@ -196,6 +196,14 @@
       </div>
 
       <section class="admin-section">
+        <h3>Function-wise RSVP Overview</h3>
+        <p class="admin-muted">
+          Invitation and attendance totals for each function, based on the latest RSVP received from each family.
+        </p>
+        <div id="functionRsvpOverview" class="admin-muted">No data loaded.</div>
+      </section>
+
+      <section class="admin-section">
         <h3>Function Schedule</h3>
         <div id="eventTable" class="admin-muted">No data loaded.</div>
       </section>
@@ -880,6 +888,106 @@ function renderRsvpTable(guests, events, rows, guestEvents) {
 }
 
 /* -----------------------------------------------------
+   FUNCTION-WISE RSVP OVERVIEW
+----------------------------------------------------- */
+
+function renderFunctionRsvpOverview(events,rows,guestEvents) {
+  const target = $('functionRsvpOverview');
+  target.replaceChildren();
+
+  const orderedEvents = (events || []).slice().sort((a,b) =>
+    Number(a.sort_order || 0) - Number(b.sort_order || 0)
+  );
+
+  if (!orderedEvents.length) {
+    target.textContent = 'No functions found.';
+    return;
+  }
+
+  const invitedByEvent = new Map();
+  const latestByGuestEvent = new Map();
+
+  (guestEvents || []).forEach(assignment => {
+    if (String(assignment.invited).trim().toLowerCase() === 'false') return;
+
+    const code = String(assignment.guest_code || '').trim().toUpperCase();
+    const eventId = String(assignment.event_id || '').trim();
+    if (!code || !eventId) return;
+
+    if (!invitedByEvent.has(eventId)) invitedByEvent.set(eventId,new Set());
+    invitedByEvent.get(eventId).add(code);
+  });
+
+  (rows || []).forEach(response => {
+    const code = String(response.guest_code || '').trim().toUpperCase();
+    const eventId = String(response.event_id || '').trim();
+    if (!code || !eventId) return;
+
+    const key = code + '::' + eventId;
+    const previous = latestByGuestEvent.get(key);
+    const currentTime = Date.parse(response.timestamp) || 0;
+    const previousTime = previous ? (Date.parse(previous.timestamp) || 0) : -1;
+
+    if (!previous || currentTime >= previousTime) {
+      latestByGuestEvent.set(key,response);
+    }
+  });
+
+  const table = document.createElement('table');
+  table.className = 'admin-table';
+  table.style.minWidth = '620px';
+
+  const thead = document.createElement('thead');
+  const headerRow = document.createElement('tr');
+
+  ['Function','Families invited','Families attending','Total guests attending']
+    .forEach(label => {
+      const th = document.createElement('th');
+      th.textContent = label;
+      headerRow.appendChild(th);
+    });
+
+  thead.appendChild(headerRow);
+  table.appendChild(thead);
+
+  const tbody = document.createElement('tbody');
+
+  orderedEvents.forEach(event => {
+    const eventId = String(event.event_id || '');
+    const invited = invitedByEvent.get(eventId) || new Set();
+    let attendingFamilies = 0;
+    let attendingGuests = 0;
+
+    invited.forEach(code => {
+      const response = latestByGuestEvent.get(code + '::' + eventId);
+      if (!response || String(response.attending).trim().toLowerCase() !== 'true') {
+        return;
+      }
+
+      attendingFamilies += 1;
+      attendingGuests += Math.max(0,Number(response.guest_count) || 0);
+    });
+
+    const tr = document.createElement('tr');
+    [
+      event.event_name || eventId,
+      invited.size,
+      attendingFamilies,
+      attendingGuests
+    ].forEach((value,index) => {
+      const td = document.createElement('td');
+      td.textContent = String(value);
+      if (index > 0) td.style.textAlign = 'center';
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+
+  table.appendChild(tbody);
+  target.appendChild(table);
+}
+
+/* -----------------------------------------------------
    MEDIA MANAGEMENT
 ----------------------------------------------------- */
 
@@ -1431,6 +1539,7 @@ function loadDashboard() {
 
     renderFunctionSchedule(events,announcements);
 
+    renderFunctionRsvpOverview(events,rsvps,guestEvents);
     renderRsvpTable(guests,events,rsvps,guestEvents);
     renderMediaManagement(uploads,videos);
 
