@@ -1671,6 +1671,7 @@ function loadDashboard() {
 
     renderFunctionRsvpCards(events,rsvps,guestEvents);
     renderRsvpTable(guests,events,rsvps,guestEvents);
+    selectedMedia.clear();
     renderMediaManagement(uploads,videos);
 
     if (Array.isArray(data.announcements)) {
