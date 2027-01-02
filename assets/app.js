@@ -258,11 +258,30 @@ if (inviteCode) loadPersonalInvitation();
 
 
 // -----------------------------------------------------
-// LIVE WEDDING ANNOUNCEMENT
 // -----------------------------------------------------
+// FLOATING LIVE WEDDING ANNOUNCEMENT
+// -----------------------------------------------------
+let liveAnnouncementIdentity = null;
+let dismissedAnnouncementIdentity = null;
+let liveAnnouncementMinimized = false;
+
+function getAnnouncementIdentity(item) {
+  const announcementId = String(item.announcement_id || item.id || '').trim();
+  const revision = String(item.updated_at || item.started_at || '').trim();
+  if (announcementId) return announcementId + '|' + revision;
+  return [
+    item.event_id || '',
+    item.event_name || '',
+    item.started_at || '',
+    item.updated_at || '',
+    item.message || ''
+  ].map(value => String(value).trim()).join('|');
+}
+
 function renderLiveAnnouncement(announcements) {
   const banner = $('live-announcement');
   const messageNode = $('live-announcement-message');
+  const minimizeButton = $('live-announcement-minimize');
   if (!banner || !messageNode) return;
 
   const current = Array.isArray(announcements)
@@ -271,7 +290,21 @@ function renderLiveAnnouncement(announcements) {
 
   if (!current) {
     banner.hidden = true;
-    messageNode.textContent = '';
+    banner.classList.remove('is-minimized');
+    liveAnnouncementIdentity = null;
+    liveAnnouncementMinimized = false;
+    return;
+  }
+
+  const identity = getAnnouncementIdentity(current);
+  if (identity !== liveAnnouncementIdentity) {
+    liveAnnouncementIdentity = identity;
+    liveAnnouncementMinimized = false;
+    banner.classList.remove('is-minimized');
+  }
+
+  if (dismissedAnnouncementIdentity === identity) {
+    banner.hidden = true;
     return;
   }
 
@@ -279,12 +312,36 @@ function renderLiveAnnouncement(announcements) {
   const message = String(current.message || (eventName + ' has started')).trim();
   messageNode.textContent = message;
   banner.hidden = false;
+
+  if (minimizeButton) {
+    minimizeButton.setAttribute('aria-expanded', liveAnnouncementMinimized ? 'false' : 'true');
+    minimizeButton.setAttribute('aria-label', liveAnnouncementMinimized ? 'Expand announcement' : 'Minimize announcement');
+    minimizeButton.textContent = liveAnnouncementMinimized ? '+' : '−';
+  }
+  banner.classList.toggle('is-minimized', liveAnnouncementMinimized);
 }
+
+$('live-announcement-minimize')?.addEventListener('click', () => {
+  const banner = $('live-announcement');
+  if (!banner || banner.hidden) return;
+  liveAnnouncementMinimized = !liveAnnouncementMinimized;
+  renderLiveAnnouncement(window.__latestWeddingAnnouncements || []);
+});
+
+$('live-announcement-close')?.addEventListener('click', () => {
+  const banner = $('live-announcement');
+  if (!banner) return;
+  dismissedAnnouncementIdentity = liveAnnouncementIdentity;
+  banner.hidden = true;
+});
 
 async function loadLiveAnnouncement() {
   try {
     const data = await apiGet('public');
-    if (data && data.ok) renderLiveAnnouncement(data.announcements || []);
+    if (data && data.ok) {
+      window.__latestWeddingAnnouncements = data.announcements || [];
+      renderLiveAnnouncement(window.__latestWeddingAnnouncements);
+    }
   } catch (error) {
     // Keep the last successfully displayed announcement during temporary network errors.
     console.warn('Live announcement could not be refreshed:', error);
