@@ -73,8 +73,16 @@
       </a>
 
       <aside id="live-announcement" class="live-announcement" aria-live="polite" aria-atomic="true" hidden>
-        <span class="live-announcement-kicker"><i></i> LIVE WEDDING UPDATE</span>
-        <p id="live-announcement-message"></p>
+        <div class="live-announcement-header">
+          <span class="live-announcement-kicker"><i></i> LIVE WEDDING UPDATE</span>
+          <div class="live-announcement-controls">
+            <button type="button" id="live-announcement-minimize" class="live-announcement-control" aria-label="Minimize announcement" aria-expanded="true">−</button>
+            <button type="button" id="live-announcement-close" class="live-announcement-control" aria-label="Close announcement">×</button>
+          </div>
+        </div>
+        <div class="live-announcement-body">
+          <p id="live-announcement-message"></p>
+        </div>
       </aside>
     </div>
 
