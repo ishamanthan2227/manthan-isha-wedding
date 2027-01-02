@@ -17,6 +17,17 @@
     .admin-stat strong{display:block;font:40px Georgia,serif;color:#e8d3a9}
     .admin-stat span,.admin-muted{font-size:11px;color:#c4b29a;letter-spacing:1px}
     .admin-section{margin:18px 0;overflow:auto}
+    .function-rsvp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:14px;margin-top:18px}
+    .function-rsvp-card{border:1px solid #c8a36a88;background:linear-gradient(145deg,#421b20,#21110f);padding:20px 18px;border-radius:3px;min-width:0}
+    .function-rsvp-card h4{font:23px Georgia,serif;color:#e8d3a9;margin:0 0 18px}
+    .function-rsvp-main{border-bottom:1px solid #c8a36a55;padding-bottom:15px;margin-bottom:14px}
+    .function-rsvp-main strong{display:block;font:48px Georgia,serif;line-height:1.05;color:#f5ead8}
+    .function-rsvp-main span{display:block;margin-top:6px;color:#c8a36a;font-size:10px;letter-spacing:1.4px}
+    .function-rsvp-meta{display:flex;gap:20px;flex-wrap:wrap}
+    .function-rsvp-meta div{display:flex;flex-direction:column;gap:4px}
+    .function-rsvp-meta strong{font:24px Georgia,serif;color:#e8d3a9}
+    .function-rsvp-meta span{font-size:9px;letter-spacing:.8px;color:#c4b29a}
+    @media(max-width:520px){.function-rsvp-card{padding:17px}.function-rsvp-main strong{font-size:42px}}
     .admin-section h3{font:30px Georgia,serif;color:#e8d3a9;margin:0 0 12px}
     .admin-table{width:100%;border-collapse:collapse;font-size:12px;min-width:520px}
     .admin-table th,.admin-table td{text-align:left;padding:10px;border-bottom:1px solid #c8a36a33;vertical-align:top}
@@ -280,28 +291,13 @@
 
     <!-- RSVPS -->
     <div class="admin-tab-panel" id="tab-rsvps">
-      <div class="admin-grid">
-        <div class="admin-stat">
-          <strong id="rsvpGuestCount">—</strong>
-          <span>FAMILIES</span>
+      <section class="admin-section function-rsvp-section">
+        <h3>Function-wise RSVP Overview</h3>
+        <p class="admin-muted">Live invitation and attendance count for each wedding function.</p>
+        <div id="functionRsvpCards" class="function-rsvp-grid">
+          <div class="admin-muted">No data loaded.</div>
         </div>
-        <div class="admin-stat">
-          <strong id="rsvpEventCount">—</strong>
-          <span>FUNCTIONS</span>
-        </div>
-        <div class="admin-stat">
-          <strong id="rsvpEntryCount">—</strong>
-          <span>RSVP ENTRIES</span>
-        </div>
-        <div class="admin-stat">
-          <strong id="rsvpPhotoCount">—</strong>
-          <span>PHOTOS</span>
-        </div>
-        <div class="admin-stat">
-          <strong id="rsvpVideoCount">—</strong>
-          <span>VIDEOS</span>
-        </div>
-      </div>
+      </section>
 
       <section class="admin-section">
         <h3>RSVP by Guest &amp; Function</h3>
@@ -1010,6 +1006,90 @@ function renderFunctionRsvpOverview(events,rows,guestEvents) {
   target.appendChild(table);
 }
 
+function renderFunctionRsvpCards(events,rows,guestEvents) {
+  const target = $('functionRsvpCards');
+  target.replaceChildren();
+
+  const orderedEvents = (events || []).slice().sort((a,b) =>
+    Number(a.sort_order || 0) - Number(b.sort_order || 0)
+  );
+
+  if (!orderedEvents.length) {
+    target.textContent = 'No functions found.';
+    return;
+  }
+
+  const invitedByEvent = new Map();
+  const latestByGuestEvent = new Map();
+
+  (guestEvents || []).forEach(assignment => {
+    if (String(assignment.invited).trim().toLowerCase() === 'false') return;
+    const code = String(assignment.guest_code || '').trim().toUpperCase();
+    const eventId = String(assignment.event_id || '').trim();
+    if (!code || !eventId) return;
+    if (!invitedByEvent.has(eventId)) invitedByEvent.set(eventId,new Set());
+    invitedByEvent.get(eventId).add(code);
+  });
+
+  (rows || []).forEach(response => {
+    const code = String(response.guest_code || '').trim().toUpperCase();
+    const eventId = String(response.event_id || '').trim();
+    if (!code || !eventId) return;
+    const key = code + '::' + eventId;
+    const previous = latestByGuestEvent.get(key);
+    const currentTime = Date.parse(response.timestamp) || 0;
+    const previousTime = previous ? (Date.parse(previous.timestamp) || 0) : -1;
+    if (!previous || currentTime >= previousTime) latestByGuestEvent.set(key,response);
+  });
+
+  orderedEvents.forEach(event => {
+    const eventId = String(event.event_id || '');
+    const invited = invitedByEvent.get(eventId) || new Set();
+    let attendingFamilies = 0;
+    let attendingGuests = 0;
+
+    invited.forEach(code => {
+      const response = latestByGuestEvent.get(code + '::' + eventId);
+      if (!response || String(response.attending).trim().toLowerCase() !== 'true') return;
+      attendingFamilies += 1;
+      attendingGuests += Math.max(0,Number(response.guest_count) || 0);
+    });
+
+    const card = document.createElement('article');
+    card.className = 'function-rsvp-card';
+
+    const heading = document.createElement('h4');
+    heading.textContent = event.event_name || eventId;
+
+    const main = document.createElement('div');
+    main.className = 'function-rsvp-main';
+    const guests = document.createElement('strong');
+    guests.textContent = String(attendingGuests);
+    const guestsLabel = document.createElement('span');
+    guestsLabel.textContent = 'TOTAL GUESTS ATTENDING';
+    main.append(guests,guestsLabel);
+
+    const meta = document.createElement('div');
+    meta.className = 'function-rsvp-meta';
+
+    [
+      [attendingFamilies,'FAMILIES ATTENDING'],
+      [invited.size,'FAMILIES INVITED']
+    ].forEach(([value,label]) => {
+      const item = document.createElement('div');
+      const number = document.createElement('strong');
+      number.textContent = String(value);
+      const caption = document.createElement('span');
+      caption.textContent = label;
+      item.append(number,caption);
+      meta.appendChild(item);
+    });
+
+    card.append(heading,main,meta);
+    target.appendChild(card);
+  });
+}
+
 /* -----------------------------------------------------
    MEDIA MANAGEMENT
 ----------------------------------------------------- */
@@ -1557,18 +1637,13 @@ function loadDashboard() {
     $('photoCount').textContent = uploads.length;
     $('videoCount').textContent = videos.length;
 
-    $('rsvpGuestCount').textContent = guests.length;
-    $('rsvpEventCount').textContent = events.length;
-    $('rsvpEntryCount').textContent = rsvps.length;
-    $('rsvpPhotoCount').textContent = uploads.length;
-    $('rsvpVideoCount').textContent = videos.length;
-
     renderGuestEventOptions(events);
     renderGuestTable(guests);
 
     renderFunctionSchedule(events,announcements);
 
     renderFunctionRsvpOverview(events,rsvps,guestEvents);
+    renderFunctionRsvpCards(events,rsvps,guestEvents);
     renderRsvpTable(guests,events,rsvps,guestEvents);
     renderMediaManagement(uploads,videos);
 
