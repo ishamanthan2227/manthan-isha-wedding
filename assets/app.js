@@ -255,3 +255,41 @@ function initRevealAnimations() {
 }
 initRevealAnimations();
 if (inviteCode) loadPersonalInvitation();
+
+
+// -----------------------------------------------------
+// LIVE WEDDING ANNOUNCEMENT
+// -----------------------------------------------------
+function renderLiveAnnouncement(announcements) {
+  const banner = $('live-announcement');
+  const messageNode = $('live-announcement-message');
+  if (!banner || !messageNode) return;
+
+  const current = Array.isArray(announcements)
+    ? announcements.find(item => String(item.status || '').toUpperCase() === 'STARTED')
+    : null;
+
+  if (!current) {
+    banner.hidden = true;
+    messageNode.textContent = '';
+    return;
+  }
+
+  const eventName = String(current.event_name || 'Wedding celebration').trim();
+  const message = String(current.message || (eventName + ' has started')).trim();
+  messageNode.textContent = message;
+  banner.hidden = false;
+}
+
+async function loadLiveAnnouncement() {
+  try {
+    const data = await apiGet('public');
+    if (data && data.ok) renderLiveAnnouncement(data.announcements || []);
+  } catch (error) {
+    // Keep the last successfully displayed announcement during temporary network errors.
+    console.warn('Live announcement could not be refreshed:', error);
+  }
+}
+
+loadLiveAnnouncement();
+setInterval(loadLiveAnnouncement, 15000);
