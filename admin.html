@@ -75,6 +75,21 @@
     .danger-button{border:1px solid #c87870;background:#54252a;color:#ffe1d8;cursor:pointer}
     #dashboard{display:none}
 
+    /* MEDIA ACTION CONFIRMATIONS */
+    .media-action-status{
+      display:none;
+      margin:14px 0;
+      padding:12px 15px;
+      border:1px solid #c8a36a88;
+      background:#ffffff0c;
+      color:#e8d3a9;
+      font-size:13px;
+      line-height:1.6;
+    }
+    .media-action-status.visible{
+      display:block;
+    }
+
     /* DASHBOARD NAVIGATION */
     .admin-topbar{
       display:flex;justify-content:space-between;align-items:center;
@@ -112,40 +127,40 @@
     .admin-empty{padding:16px;color:#c4b29a;font-size:13px}
     .admin-section h4{color:#e8d3a9;margin-top:24px}
     .live-now{
-  display:inline-block;
-  padding:5px 9px;
-  border:1px solid #c8a36a;
-  color:#e8d3a9;
-  font-size:10px;
-  letter-spacing:1px;
-  white-space:nowrap;
-}
-.announcement-button{
-  min-width:92px;
-  padding:9px 12px;
-  border:1px solid #c8a36a;
-  background:#c8a36a;
-  color:#21110f;
-  font-size:10px;
-  font-weight:bold;
-  letter-spacing:1px;
-  cursor:pointer;
-}
-.announcement-button.end{
-  background:#54252a;
-  border-color:#c87870;
-  color:#ffe1d8;
-}
-.announcement-button:disabled{
-  opacity:.55;
-  cursor:wait;
-}
-.schedule-table{min-width:760px}
-.schedule-note{
-  margin:0 0 14px;
-  color:#c4b29a;
-  font-size:12px;
-}
+      display:inline-block;
+      padding:5px 9px;
+      border:1px solid #c8a36a;
+      color:#e8d3a9;
+      font-size:10px;
+      letter-spacing:1px;
+      white-space:nowrap;
+    }
+    .announcement-button{
+      min-width:92px;
+      padding:9px 12px;
+      border:1px solid #c8a36a;
+      background:#c8a36a;
+      color:#21110f;
+      font-size:10px;
+      font-weight:bold;
+      letter-spacing:1px;
+      cursor:pointer;
+    }
+    .announcement-button.end{
+      background:#54252a;
+      border-color:#c87870;
+      color:#ffe1d8;
+    }
+    .announcement-button:disabled{
+      opacity:.55;
+      cursor:wait;
+    }
+    .schedule-table{min-width:760px}
+    .schedule-note{
+      margin:0 0 14px;
+      color:#c4b29a;
+      font-size:12px;
+    }
     @media(max-width:600px){
       .admin-panel{padding:20px}
       .admin-section{padding:14px}
@@ -331,6 +346,12 @@
           Manage wedding photos and videos. Public media appears in the wedding gallery.
           Hidden media is accessible only to the hosts.
         </p>
+
+        <!-- MEDIA ACTION SUCCESS / ERROR STATUS -->
+        <p id="mediaActionStatus"
+           class="media-action-status"
+           role="status"
+           aria-live="polite"></p>
 
         <div class="media-gallery-heading">
           <h4>PUBLIC MEDIA</h4>
@@ -1011,6 +1032,18 @@ function renderFunctionRsvpCards(events,rows,guestEvents) {
 }
 
 /* -----------------------------------------------------
+   MEDIA ACTION STATUS MESSAGE
+----------------------------------------------------- */
+
+function showMediaActionMessage(message) {
+  const status = $('mediaActionStatus');
+  if (!status) return;
+
+  status.textContent = message;
+  status.classList.add('visible');
+}
+
+/* -----------------------------------------------------
    MEDIA MANAGEMENT
 ----------------------------------------------------- */
 
@@ -1043,12 +1076,34 @@ function renderMediaManagement(uploads,videos) {
 
   function runBulk(items,action,done) {
     let index = 0;
+    let completed = 0;
+
     function next() {
       if (index >= items.length) {
+        if (action === 'hide') {
+          showMediaActionMessage(
+            completed + ' item(s) hidden successfully. They are no longer visible in the public gallery.'
+          );
+        } else if (action === 'show') {
+          showMediaActionMessage(
+            completed + ' item(s) are now visible in the public gallery.'
+          );
+        } else if (action === 'delete') {
+          showMediaActionMessage(
+            completed + ' item(s) deleted successfully.'
+          );
+        } else if (action === 'download') {
+          showMediaActionMessage(
+            completed + ' item(s) selected for download.'
+          );
+        }
+
         if (done) done();
         return;
       }
+
       const item = items[index++];
+
       if (action === 'download') {
         const link = document.createElement('a');
         link.href = 'https://drive.google.com/uc?export=download&id=' +
@@ -1058,27 +1113,37 @@ function renderMediaManagement(uploads,videos) {
         document.body.appendChild(link);
         link.click();
         link.remove();
+        completed++;
         next();
         return;
       }
+
       const payload = {
         action: action === 'delete' ? 'adminDeleteMedia' : 'adminSetMediaVisibility',
         token:sessionStorage.getItem('manthanIshaAdminToken'),
         mediaType:item.mediaType,
         fileId:item.file_id
       };
+
       if (action === 'hide' || action === 'show') {
         payload.visibility = action === 'hide' ? 'HIDDEN' : 'PUBLIC';
       }
+
       postPayload(payload,result => {
         if (!result || !result.ok) {
+          showMediaActionMessage(
+            completed + ' item(s) processed before an error. The remaining items were not changed.'
+          );
           window.alert((result && result.error) || 'A media action failed. Remaining items were not changed.');
-          loadDashboard();
+          if (done) done();
           return;
         }
+
+        completed++;
         next();
       });
     }
+
     next();
   }
 
@@ -1118,19 +1183,26 @@ function renderMediaManagement(uploads,videos) {
       button.type = 'button';
       button.className = className || 'outline-button';
       button.textContent = label;
+
       button.addEventListener('click',() => {
         const chosen = selectedItems();
+
         if (!chosen.length) {
           window.alert('Select at least one media item first.');
           return;
         }
+
         if (action === 'delete' && !window.confirm('Permanently delete '+chosen.length+' selected item(s)? This cannot be undone.')) return;
+
         if (action === 'hide' || action === 'show') {
           if (!window.confirm((action === 'hide' ? 'Hide ' : 'Show ') + chosen.length + ' selected item(s)?')) return;
         }
+
         button.disabled = true;
+
         runBulk(chosen,action,() => loadDashboard());
       });
+
       return button;
     };
 
@@ -1139,6 +1211,7 @@ function renderMediaManagement(uploads,videos) {
       makeBulkButton('DOWNLOAD SELECTED','download'),
       makeBulkButton('DELETE SELECTED','delete','danger-button')
     );
+
     target.appendChild(bulkbar);
 
     const grid = document.createElement('div');
@@ -1156,9 +1229,11 @@ function renderMediaManagement(uploads,videos) {
       checkbox.type = 'checkbox';
       checkbox.className = 'media-select';
       checkbox.checked = selected.has(key);
+
       checkbox.addEventListener('change',() => {
         if (checkbox.checked) selected.add(key);
         else selected.delete(key);
+
         card.classList.toggle('selected',checkbox.checked);
         updateCount();
       });
@@ -1174,6 +1249,7 @@ function renderMediaManagement(uploads,videos) {
       img.loading = 'lazy';
       img.alt = item.file_name || (item.mediaType === 'video' ? 'Wedding video' : 'Wedding photo');
       img.src = thumbnailUrl(item);
+
       img.onerror = () => {
         img.style.display = 'none';
         const fallback = document.createElement('div');
@@ -1181,6 +1257,7 @@ function renderMediaManagement(uploads,videos) {
         fallback.textContent = item.mediaType === 'video' ? 'VIDEO PREVIEW UNAVAILABLE' : 'IMAGE PREVIEW UNAVAILABLE';
         thumbWrap.appendChild(fallback);
       };
+
       previewLink.appendChild(img);
 
       if (item.mediaType === 'video') {
@@ -1191,6 +1268,7 @@ function renderMediaManagement(uploads,videos) {
       }
 
       thumbWrap.append(previewLink,checkbox);
+
       const info = document.createElement('div');
       info.className = 'media-card-info';
 
@@ -1217,8 +1295,10 @@ function renderMediaManagement(uploads,videos) {
       visibility.type = 'button';
       visibility.className = 'outline-button';
       visibility.textContent = isHidden ? 'SHOW' : 'HIDE';
+
       visibility.addEventListener('click',() => {
         visibility.disabled = true;
+
         postPayload({
           action:'adminSetMediaVisibility',
           token:sessionStorage.getItem('manthanIshaAdminToken'),
@@ -1231,6 +1311,14 @@ function renderMediaManagement(uploads,videos) {
             visibility.disabled = false;
             return;
           }
+
+          showMediaActionMessage(
+            (isHidden
+              ? 'Media is now visible in the public gallery: '
+              : 'Media hidden successfully. It is no longer visible in the public gallery: ') +
+            (item.file_name || 'Selected item')
+          );
+
           loadDashboard();
         });
       });
@@ -1239,9 +1327,12 @@ function renderMediaManagement(uploads,videos) {
       remove.type = 'button';
       remove.className = 'danger-button';
       remove.textContent = 'DELETE';
+
       remove.addEventListener('click',() => {
         if (!window.confirm('Permanently delete "'+(item.file_name || 'this file')+'"? This cannot be undone.')) return;
+
         remove.disabled = true;
+
         postPayload({
           action:'adminDeleteMedia',
           token:sessionStorage.getItem('manthanIshaAdminToken'),
@@ -1253,6 +1344,11 @@ function renderMediaManagement(uploads,videos) {
             remove.disabled = false;
             return;
           }
+
+          showMediaActionMessage(
+            'Media deleted successfully: ' + (item.file_name || 'Selected item')
+          );
+
           loadDashboard();
         });
       });
@@ -1277,6 +1373,7 @@ function renderMediaManagement(uploads,videos) {
         if (selectAll.checked) selected.add(key);
         else selected.delete(key);
       });
+
       renderList(targetId,countId,items,isHidden);
     });
 
@@ -1332,6 +1429,7 @@ function addGuestEntryRow() {
   remove.type = 'button';
   remove.className = 'outline-button remove-guest-row';
   remove.textContent = 'REMOVE';
+
   remove.addEventListener('click',() => {
     if (wrap.children.length <= 1) {
       window.alert('At least one invitation entry is required.');
@@ -1352,11 +1450,13 @@ function addGuestEntryRow() {
   ].forEach(([labelText,type,placeholder,className,required]) => {
     const label = document.createElement('label');
     label.textContent = labelText + (required ? ' *' : '');
+
     const input = document.createElement('input');
     input.type = type;
     input.placeholder = placeholder;
     input.className = className;
     input.autocomplete = 'off';
+
     label.appendChild(input);
     grid.appendChild(label);
   });
@@ -1368,9 +1468,11 @@ function addGuestEntryRow() {
 
 function renumberGuestEntryRows() {
   const rows = [...$('guestEntries').children];
+
   rows.forEach((row,index) => {
     const heading = row.querySelector('h4');
     if (heading) heading.textContent = 'Invitation ' + (index + 1);
+
     const remove = row.querySelector('.remove-guest-row');
     if (remove) remove.style.display = rows.length > 1 ? '' : 'none';
   });
@@ -1621,6 +1723,7 @@ function changeAnnouncement(event,shouldStart,button) {
     loadDashboard();
   });
 }
+
 /* -----------------------------------------------------
    LOAD DASHBOARD
 ----------------------------------------------------- */
@@ -1675,6 +1778,7 @@ function loadDashboard() {
 
     renderFunctionRsvpCards(events,rsvps,guestEvents);
     renderRsvpTable(guests,events,rsvps,guestEvents);
+
     selectedMedia.clear();
     renderMediaManagement(uploads,videos);
 
@@ -1751,6 +1855,7 @@ addGuestEntryRow();
 
 $('createGuest').addEventListener('click',() => {
   const rows = [...$('guestEntries').querySelectorAll('.bulk-guest-row')];
+
   const guests = rows.map(row => ({
     familyName:row.querySelector('.bulk-guest-family').value.trim(),
     contactName:row.querySelector('.bulk-guest-contact').value.trim(),
@@ -1780,8 +1885,10 @@ $('createGuest').addEventListener('click',() => {
   button.disabled = true;
   $('addGuestRow').disabled = true;
   $('selectAllGuestEvents').disabled = true;
+
   $('guestCreateStatus').textContent =
     'Creating ' + guests.length + ' invitation(s)…';
+
   $('newGuestResult').replaceChildren();
 
   postPayload({
@@ -1801,6 +1908,7 @@ $('createGuest').addEventListener('click',() => {
     }
 
     const created = Array.isArray(data.guests) ? data.guests : [];
+
     $('guestCreateStatus').textContent =
       created.length + ' invitation(s) created successfully.';
 
@@ -1810,9 +1918,11 @@ $('createGuest').addEventListener('click',() => {
     document.querySelectorAll('input[name="guestEvent"]').forEach(input => {
       input.checked = false;
     });
+
     $('selectAllGuestEvents').textContent = 'SELECT ALL FUNCTIONS';
 
     const list = document.createElement('div');
+
     created.forEach(guest => {
       const item = document.createElement('div');
       item.style.margin = '12px 0';
@@ -1833,6 +1943,7 @@ $('createGuest').addEventListener('click',() => {
       copy.type = 'button';
       copy.className = 'outline-button';
       copy.textContent = 'COPY LINK';
+
       copy.addEventListener('click',async () => {
         try {
           await navigator.clipboard.writeText(guest.invitationUrl);
