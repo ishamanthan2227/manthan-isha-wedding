@@ -972,7 +972,6 @@
 
     const total = selectedPhotos.length;
     const eventId = eventSelect.value;
-
     let uploaded = 0;
     let failed = 0;
 
@@ -980,27 +979,18 @@
     clearPhotosButton.disabled = true;
     input.disabled = true;
     eventSelect.disabled = true;
-
     renderPhotoPreviews();
-    setPhotoProgress(
-      0,
-      `Starting upload: 0 of ${total} photos completed`
-    );
+
+    setPhotoProgress(0, `Starting upload: 0 of ${total} photos completed`);
 
     try {
       while (selectedPhotos.length) {
         const file = selectedPhotos[0];
-
-        const allowedImageTypes = [
-          'image/jpeg',
-          'image/png',
-          'image/webp',
-          'image/heic',
-          'image/heif',
-          'image/gif'
-        ];
-
         const mimeType = getPhotoMimeType(file);
+        const allowedImageTypes = [
+          'image/jpeg', 'image/png', 'image/webp',
+          'image/heic', 'image/heif', 'image/gif'
+        ];
 
         if (!allowedImageTypes.includes(mimeType)) {
           failed++;
@@ -1011,93 +1001,75 @@
         }
 
         const currentNumber = uploaded + failed + 1;
+        status.textContent = `Preparing photo ${currentNumber} of ${total}: ${file.name}`;
+        setPhotoProgress(0, `Photo ${currentNumber}/${total}: 0%`);
 
-        status.textContent =
-          `Preparing ${currentNumber} of ${total}: ${file.name}`;
-
-        setPhotoProgress(
-          0,
-          `Preparing photo ${currentNumber} of ${total} · 0% · ${uploaded} completed`
-        );
-
-        const base64 = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-
-          reader.onprogress = event => {
-            if (!event.lengthComputable) return;
-
-            const percent = Math.round(
-              (event.loaded / event.total) * 100
-            );
-
-            setPhotoProgress(
-              percent,
-              `Preparing photo ${currentNumber} of ${total} · ${percent}% · ${uploaded} completed`
-            );
-          };
-
-          reader.onload = () =>
-            resolve(String(reader.result).split(',')[1]);
-
-          reader.onerror = () =>
-            reject(new Error('Could not read ' + file.name));
-
-          reader.readAsDataURL(file);
-        });
-
-        status.textContent =
-          `Saving photo ${currentNumber} of ${total}: ${file.name}`;
-
-        setPhotoProgress(
-          null,
-          `Saving photo ${currentNumber} of ${total} · please wait · ${uploaded} completed`
-        );
-
-        await post({
-          action: 'photo',
+        // Ask Apps Script to create a resumable Drive upload session.
+        const session = await post({
+          action: 'photoUploadStart',
           eventId,
           fileName: file.name,
           mimeType,
-          base64
+          fileSize: file.size
         });
+
+        if (!session.uploadUrl || !session.uploadKey) {
+          throw new Error('Photo upload session was not created.');
+        }
+
+        status.textContent = `Uploading photo ${currentNumber} of ${total}: ${file.name}`;
+
+        // Transfer the original file directly to Google Drive and report real progress.
+        await uploadPhotoToDrive(session.uploadUrl, file, percent => {
+          setPhotoProgress(
+            percent,
+            `Photo ${currentNumber}/${total}: ${percent}%`
+          );
+          status.textContent = `Photo ${currentNumber}/${total}: ${percent}% · ${file.name}`;
+        });
+
+        // Confirm the completed Drive upload and register it in UPLOADS.
+        setPhotoProgress(
+          null,
+          `Photo ${currentNumber}/${total}: transfer complete · verifying with Google Drive`
+        );
+        status.textContent = `Verifying photo ${currentNumber} of ${total} with Google Drive...`;
+
+        const completion = await post({
+          action: 'photoUploadComplete',
+          eventId,
+          uploadKey: session.uploadKey
+        });
+
+        if (!completion.fileId) {
+          throw new Error('Photo registration failed.');
+        }
 
         uploaded++;
         releasePreviewObjectUrl(file);
         selectedPhotos.shift();
         renderPhotoPreviews();
 
-        status.textContent =
-          `Uploaded ${uploaded} of ${total} photos.`;
-
+        status.textContent = `Uploaded ${uploaded} of ${total} photos.`;
         setPhotoProgress(
           100,
-          `Photo ${uploaded + failed} of ${total} saved · ${uploaded} completed`
+          `Photo ${uploaded + failed}/${total}: 100% · saved`
         );
       }
 
       if (failed) {
-        status.textContent =
-          `${uploaded} uploaded successfully. ${failed} invalid files skipped.`;
+        status.textContent = `${uploaded} uploaded successfully. ${failed} invalid files skipped.`;
       } else {
-        status.textContent =
-          `All ${uploaded} photos uploaded successfully. Thank you! ❤️`;
+        status.textContent = `All ${uploaded} photos uploaded successfully. Thank you! ❤️`;
       }
 
-      setPhotoProgress(
-        100,
-        `Upload complete · ${uploaded} of ${total} photos saved`
-      );
-
+      setPhotoProgress(100, `Upload complete · ${uploaded} of ${total} photos saved`);
       await loadWeddingGallery();
 
     } catch (error) {
-      status.textContent =
-        `Upload stopped: ${error.message}. ${uploaded} uploaded; remaining photos are still selected.`;
-
-      setPhotoProgress(
-        null,
-        `Upload paused · ${uploaded} of ${total} photos saved · ${error.message}`
-      );
+      console.error('PHOTO UPLOAD ERROR:', error);
+      status.textContent = `Upload stopped: ${error.message}. ${uploaded} uploaded; remaining photos are still selected.`;
+      setPhotoProgress(null, `Upload paused · ${uploaded} of ${total} photos saved · ${error.message}`);
 
     } finally {
       confirmPhotosButton.disabled = false;
@@ -1107,6 +1079,70 @@
       renderPhotoPreviews();
     }
   });
+
+  // -----------------------------------------------------
+  // DIRECT RESUMABLE PHOTO UPLOAD TO GOOGLE DRIVE
+  // -----------------------------------------------------
+
+  function uploadPhotoToDrive(uploadUrl, file, onProgress) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      let allBytesSent = false;
+      let settled = false;
+
+      const finish = (callback, value) => {
+        if (settled) return;
+        settled = true;
+        callback(value);
+      };
+
+      xhr.open('PUT', uploadUrl, true);
+      xhr.setRequestHeader(
+        'Content-Range',
+        `bytes 0-${file.size - 1}/${file.size}`
+      );
+
+      xhr.upload.onprogress = event => {
+        if (!event.lengthComputable) return;
+        const percent = Math.round((event.loaded / event.total) * 100);
+        onProgress(percent);
+        if (event.loaded >= file.size) allBytesSent = true;
+      };
+
+      xhr.upload.onload = () => { allBytesSent = true; };
+
+      xhr.onload = () => {
+        if (xhr.status === 200 || xhr.status === 201) {
+          onProgress(100);
+          finish(resolve, true);
+        } else {
+          finish(reject, new Error(`Google Drive photo upload error (${xhr.status}).`));
+        }
+      };
+
+      xhr.onerror = () => {
+        console.warn('Google Drive photo response could not be read:', {
+          status: xhr.status,
+          readyState: xhr.readyState,
+          allBytesSent
+        });
+        if (allBytesSent) {
+          // The full file may have reached Drive despite a CORS response error.
+          // Let Apps Script verify the uploaded file before registering it.
+          onProgress(100);
+          finish(resolve, true);
+        } else {
+          finish(reject, new Error('Photo transfer was interrupted before all bytes were sent.'));
+        }
+      };
+
+      xhr.onabort = () => {
+        finish(reject, new Error('Photo upload was cancelled.'));
+      };
+
+      xhr.send(file);
+    });
+  }
 
   // -----------------------------------------------------
   // APPS SCRIPT POST REQUEST
