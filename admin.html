@@ -18,7 +18,11 @@
     .admin-stat span,.admin-muted{font-size:11px;color:#c4b29a;letter-spacing:1px}
     .admin-section{margin:18px 0;overflow:auto}
     .media-gallery-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-    .media-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px;margin-top:14px}
+    .media-gallery{display:block;margin-top:14px}
+    .media-gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px}
+    .media-gallery .media-bulkbar{width:100%;box-sizing:border-box;margin:0 0 16px;position:relative;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .media-gallery .media-selected-count{margin-right:auto}
+    @media(max-width:600px){.media-gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
     .media-card{position:relative;overflow:hidden;border:1px solid #c8a36a66;background:#21110f;border-radius:4px}
     .media-card.selected{outline:2px solid #e8d3a9;border-color:#e8d3a9}
     .media-thumb-wrap{position:relative;aspect-ratio:4/3;background:#160d0c;overflow:hidden}
@@ -1138,7 +1142,7 @@ function renderMediaManagement(uploads,videos) {
     target.appendChild(bulkbar);
 
     const grid = document.createElement('div');
-    grid.className = 'media-gallery';
+    grid.className = 'media-gallery-grid';
 
     sorted.forEach(item => {
       const key = String(item.mediaType)+':'+String(item.file_id);
